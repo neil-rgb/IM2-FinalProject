@@ -3,4 +3,4 @@ declare(strict_types=1);
 
 require_once dirname(__DIR__) . '/includes/auth.php';
 require_auth('../login.php');
-redirect('index.php?status=Completed');
+redirect('../documents/index.php?status=Completed');

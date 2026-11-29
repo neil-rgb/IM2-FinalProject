@@ -64,7 +64,6 @@ function Icon({ name }) {
     folder: "M3 7h7l2 2h9v12H3zM3 7V4h7l2 3",
     building:
       "M3 21h18M5 21V8l7-4 7 4v13M9 10h1M14 10h1M9 14h1M14 14h1M11 21v-4h2v4",
-    reports: "M4 19V5m0 14h16M8 16v-4m4 4V8m4 8V5",
     exit: "M10 4H5v16h5M14 8l4 4-4 4M18 12H9",
     plus: "M12 4v16M4 12h16",
     edit: "M4 20l1-5L17 3l4 4L9 19zM14 6l4 4",
@@ -399,9 +398,24 @@ function Records({ data, list, notify }) {
             </select>
           </label>
         )}
+        {list && (
+          <button className="button button--secondary list-print-button" type="button" disabled={!docs.length} onClick={() => window.print()}>
+            Print filtered results
+          </button>
+        )}
         <span className="react-result-count" role="status">{docs.length} {docs.length === 1 ? "record" : "records"}</span>
       </div>
-      <div className="records-results" key={list ? "list" : "board"}>
+      <div className={list ? "records-results printable-record-list" : "records-results"} key={list ? "list" : "board"}>
+        {list && (
+          <header className="list-print-heading">
+            <h1>{data.profile?.barangay_name || "Barangay records"} — Document records</h1>
+            <p>{docs.length} {docs.length === 1 ? "record" : "records"} · {data.today}</p>
+            <p>{["status", "category", "year", "search"]
+              .filter(key => params.get(key))
+              .map(key => `${key[0].toUpperCase()}${key.slice(1)}: ${params.get(key)}`)
+              .join(" · ") || "All records"}</p>
+          </header>
+        )}
         {docs.length === 0 && (
           <div className="list-state">
             <h3>
@@ -715,98 +729,6 @@ function Record({ data, notify, editing }) {
   );
 }
 
-function Reports({ data }) {
-  const [params, setParams] = useSearchParams();
-  const selectedStatus = ["Pending", "Completed"].includes(params.get("status"))
-    ? params.get("status")
-    : "";
-  const reportTypes = ["Pending", "Completed"].map((status) => ({
-    status,
-    count: data.documents.filter((row) => row.status === status).length,
-  }));
-  const rows = selectedStatus
-    ? data.documents.filter((row) => row.status === selectedStatus)
-    : [];
-  const printDate = new Intl.DateTimeFormat("en-PH", {
-    year: "numeric", month: "long", day: "numeric",
-  }).format(new Date());
-
-  return (
-    <section className="report-page" aria-labelledby="report-page-title">
-      <header className="report-page-heading">
-        <div>
-          <p className="report-eyebrow">PRINTABLE SUMMARIES</p>
-          <h1 id="report-page-title">Document reports</h1>
-          <p>Choose a processing report to preview or print.</p>
-        </div>
-        {selectedStatus && rows.length > 0 && <button className="button button--primary report-print-button" type="button" onClick={() => window.print()}>Print {selectedStatus.toLowerCase()} report</button>}
-      </header>
-
-      <p className="report-print-meta">
-        {data.profile?.barangay_name || "Barangay records"} · {selectedStatus} documents · Generated {printDate}
-      </p>
-
-      <nav className="report-type-picker" aria-label="Choose a report">
-        {reportTypes.map(({ status, count }) => (
-          <Link
-            className={`report-type-option${selectedStatus === status ? " is-active" : ""}`}
-            key={status}
-            to={`/reports/index.php?status=${encodeURIComponent(status)}`}
-            aria-current={selectedStatus === status ? "page" : undefined}
-          >
-            <span className="report-type-option__copy">
-              <strong>{status} documents</strong>
-              <span>{status === "Pending" ? "Awaiting action" : "Finished processing"}</span>
-            </span>
-            <span className="report-type-option__count">{count}</span>
-          </Link>
-        ))}
-      </nav>
-
-      {!selectedStatus ? (
-        <section className="report-empty report-prompt">
-          <h2>Select a report</h2>
-          <p>Choose Pending or Completed above to see its print-ready document list.</p>
-        </section>
-      ) : rows.length === 0 ? (
-        <section className="report-empty" aria-live="polite">
-          <h2>No {selectedStatus.toLowerCase()} documents</h2>
-          <p>This report will include documents when their status is {selectedStatus.toLowerCase()}.</p>
-        </section>
-      ) : (
-        <>
-        <div className="report-selected-heading">
-          <div><h2>{selectedStatus} documents</h2><p>{rows.length} {rows.length === 1 ? "document" : "documents"} · sorted by date recorded, newest first</p></div>
-        </div>
-        <div className="record-table-wrap report-table-wrap" role="region" aria-label={`${selectedStatus} document report`} tabIndex={0}>
-          <table className="record-table report-table">
-            <caption className="sr-only">Printable list of {selectedStatus.toLowerCase()} documents with category, received or released date, paper location, and date recorded</caption>
-            <thead><tr>
-              <th scope="col">Document ID</th>
-              <th scope="col">Document title</th>
-              <th scope="col">Category</th>
-              <th scope="col">Received / released</th>
-              <th scope="col">Paper location</th>
-              <th scope="col">Date recorded</th>
-            </tr></thead>
-            <tbody>{rows.map((row) => (
-              <tr key={row.id}>
-                <td><strong>{row.tracking}</strong></td>
-                <td><Link className="record-title" reloadDocument to={`/documents/view.php?id=${row.id}`}>{row.title}</Link></td>
-                <td>{row.category}</td>
-                <td>{row.recorded}</td>
-                <td>{row.location}</td>
-                <td>{String(row.recorded_at || "").slice(0, 10)}</td>
-              </tr>
-            ))}</tbody>
-          </table>
-        </div>
-        </>
-      )}
-    </section>
-  );
-}
-
 function Profile({ data, notify, onClose }) {
   const save = useSave(data, notify);
   const [cityCode, setCityCode] = useState(data.profile?.city_code || "");
@@ -993,7 +915,6 @@ function App() {
     "/documents/index.php": "All records",
     "/documents/view.php": "Record details",
     "/documents/edit.php": "Edit details",
-    "/reports/index.php": "Reports",
   };
   const closeProfile = () => {
     setProfile(false);
@@ -1145,10 +1066,6 @@ function App() {
                 <Icon name="record" />
                 All records
               </Link>
-              <Link className="nav-link" to="/reports/index.php">
-                <Icon name="reports" />
-                Reports
-              </Link>
               <button
                 className="nav-link"
                 ref={profileTrigger}
@@ -1235,10 +1152,6 @@ function App() {
                 <Route
                   path="/documents/edit.php"
                   element={<Record data={data} notify={setNotice} editing />}
-                />
-                <Route
-                  path="/reports/index.php"
-                  element={<Reports data={data} />}
                 />
                 <Route
                   path="*"
