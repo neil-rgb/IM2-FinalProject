@@ -72,7 +72,7 @@ textarea {
     place-items: center;
     color: var(--paper);
     border-radius: 0.35rem;
-    background: var(--ink);
+    background: var(--accent);
     font-size: var(--font-small);
     font-weight: 600;
 }

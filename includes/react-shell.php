@@ -21,7 +21,7 @@ if (!is_post_request()) {
     <title>B-TRACK / Barangay records</title>
     <link rel="icon" href="data:,">
     <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400..700&amp;display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="<?= e($baseUrl) ?>assets/css/theme.css">
+    <link rel="stylesheet" href="<?= e($baseUrl) ?>assets/css/theme.css?v=<?= (int) filemtime(BASE_PATH . '/assets/css/theme.css') ?>">
     <link rel="stylesheet" href="<?= e($baseUrl) ?>assets/css/<?= in_array(basename($_SERVER['SCRIPT_NAME']), ['login.php', 'register.php'], true) ? 'style' : 'dashboard' ?>.css">
     <?php foreach ($entry['css'] ?? [] as $css): ?>
         <link rel="stylesheet" href="<?= e($baseUrl . 'assets/build/' . $css) ?>">

@@ -271,12 +271,16 @@
     background-color: var(--lane-surface);
   }
   :is(.records-workspace, .document-page) select:not([multiple], [size]) option:checked {
-    background-color: var(--control-fill);
+    background-color: var(--accent);
+    color: var(--paper);
     font-weight: 600;
   }
   :is(.records-workspace, .document-page) select:not([multiple], [size]) option:focus-visible {
     outline: 2px solid var(--focus);
     outline-offset: -2px;
+  }
+  :is(.records-workspace, .document-page) select:not([multiple], [size]) option:checked:focus-visible {
+    outline-color: var(--paper);
   }
   :is(.records-workspace, .document-page) select:not([multiple], [size]) option::checkmark {
     order: 1;

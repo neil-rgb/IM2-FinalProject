@@ -2684,7 +2684,7 @@ html {
 }
 
 .records-workspace .sidebar-filters .filter-count {
-    background: var(--ink);
+    background: var(--accent);
 }
 
 .sidebar-menu-label {

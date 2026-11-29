@@ -9,11 +9,12 @@
     --canvas: var(--workspace-surface);
     --paper: var(--workspace-surface);
     --ink: #17182d;
-    --folder: var(--ink);
-    --accent-blue: var(--ink);
+    --folder: #232224;
+    --accent: var(--folder);
+    --accent-blue: var(--accent);
     --button-height: 2.75rem;
     --button-padding-inline: 0.875rem;
-    --button-primary-hover: #2b2d49;
+    --button-primary-hover: #393839;
     --metal: #dad8d0;
     --muted-ink: #565852;
     --rule: #c5c5bd;
@@ -21,7 +22,7 @@
     --error: #9b3128;
     --success: #2f6145;
     --warning: #765a1d;
-    --focus: var(--accent-blue);
+    --focus: var(--accent);
     --typeface: "Geist", "Segoe UI", Arial, sans-serif;
     --font-title: 1.5rem;
     --font-emphasis: 1rem;
