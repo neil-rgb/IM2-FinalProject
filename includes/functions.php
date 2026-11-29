@@ -74,13 +74,9 @@ function document_browse_query(): array
     $query = array_filter(array_intersect_key($_GET, array_flip(['search', 'year', 'status'])), 'is_string');
 
     $origin = query_value('from');
-    $inventoryLocation = filter_input(INPUT_GET, 'inventory_location', FILTER_VALIDATE_INT);
 
     if ($origin === 'list') {
         $query['from'] = 'list';
-    } elseif ($origin === 'inventory' && is_int($inventoryLocation) && $inventoryLocation > 0) {
-        $query['from'] = 'inventory';
-        $query['inventory_location'] = $inventoryLocation;
     }
 
     return $query;
@@ -90,15 +86,12 @@ function document_browse_query(): array
 function document_breadcrumb_parents(array $browseQuery): array
 {
     $origin = $browseQuery['from'] ?? '';
-    $inventoryLocation = $browseQuery['inventory_location'] ?? null;
-    unset($browseQuery['from'], $browseQuery['inventory_location']);
+    unset($browseQuery['from']);
     $suffix = $browseQuery === [] ? '' : '?' . http_build_query($browseQuery);
     $items = [['Overview', '../dashboard.php' . $suffix]];
 
     if ($origin === 'list') {
         $items[] = ['All records', 'index.php' . $suffix];
-    } elseif ($origin === 'inventory' && $inventoryLocation !== null) {
-        $items[] = ['Folder inventory', 'inventory.php?location_id=' . $inventoryLocation];
     }
 
     return $items;

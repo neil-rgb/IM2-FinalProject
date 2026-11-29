@@ -476,13 +476,7 @@ function RecordTable({ documents, showCategory = true }) {
   const params = new URLSearchParams(location.search);
   params.delete("id");
   params.delete("profile");
-  if (location.pathname.endsWith("/inventory.php")) {
-    params.set("from", "inventory");
-    params.set("inventory_location", params.get("location_id") || "");
-    params.delete("location_id");
-  } else {
-    params.set("from", "list");
-  }
+  params.set("from", "list");
   return (
     <div className="record-table-wrap document-list-wrap" role="region" aria-label="Document records" tabIndex={0}>
       <table className="record-table document-list-table">
@@ -718,70 +712,6 @@ function Record({ data, notify, editing }) {
         </Popup>
       )}
     </>
-  );
-}
-
-function Inventory({ data }) {
-  const [params, setParams] = useSearchParams();
-  const selected = params.get("location_id") || "";
-  const folder = data.locations.find(
-    (row) => String(row.location_id) === selected,
-  );
-  const path = folder ? storageCode(folder) : "";
-  const docs = data.documents.filter((row) => String(row.location_id) === selected);
-  return (
-    <section className="inventory-page" aria-labelledby="inventory-page-title">
-      <header className="inventory-page-heading">
-        <h1 id="inventory-page-title">Folder inventory</h1>
-        <p>Check recorded documents against the original papers in a folder.</p>
-      </header>
-      <div className="inventory-controls">
-      <label className="modal-field react-inventory-select">
-        <span>Original paper folder</span>
-        <select
-          value={selected}
-          onChange={(event) => setParams(event.target.value ? { location_id: event.target.value } : {})}
-          aria-controls="inventory-results"
-        >
-          <option value="">Choose folder</option>
-          {data.types.map(type => (
-            <optgroup key={type.type_id} label={type.type_name}>
-              {data.locations.filter(row => String(row.type_id) === String(type.type_id)).map(row => (
-                <option key={row.location_id} value={row.location_id}>{storageCode(row)}</option>
-              ))}
-            </optgroup>
-          ))}
-        </select>
-      </label>
-      <button className="button button--primary inventory-print-button" disabled={!folder} onClick={() => window.print()}>
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" aria-hidden="true"><path d="M7 8V3h10v5M7 17H3V8h18v9h-4M7 14h10v7H7zM17 11h1" /></svg>
-        Print inventory
-      </button>
-      </div>
-      <div id="inventory-results" aria-live="polite">
-      {!folder ? (
-        <div className="inventory-empty-state">
-          <Icon name="folder" />
-          <h2>{selected ? "Folder not found" : "Choose a folder to get started"}</h2>
-          <p>Select a storage location to view its recorded documents.</p>
-        </div>
-      ) : (
-        <section className="react-inventory-results">
-          <header className="inventory-result-heading">
-            <div>
-              <h2>{path}</h2>
-              <p>Generated <time dateTime={data.today}>{data.today}</time></p>
-            </div>
-            <span role="status">{docs.length} {docs.length === 1 ? "record" : "records"}</span>
-          </header>
-          <p className="inventory-print-barangay">{data.profile?.barangay_name || "Barangay records"}</p>
-          {docs.length ? <RecordTable documents={docs} /> : (
-            <div className="inventory-empty-state"><h3>No records in this folder</h3><p>Choose another folder to continue checking the inventory.</p></div>
-          )}
-        </section>
-      )}
-      </div>
-    </section>
   );
 }
 
@@ -1063,7 +993,6 @@ function App() {
     "/documents/index.php": "All records",
     "/documents/view.php": "Record details",
     "/documents/edit.php": "Edit details",
-    "/documents/inventory.php": "Folder inventory",
     "/reports/index.php": "Reports",
   };
   const closeProfile = () => {
@@ -1092,9 +1021,6 @@ function App() {
   const breadcrumbs = [{ label: "Overview", to: "/dashboard.php" }];
   if (currentRecord && params.get("from") === "list") {
     breadcrumbs.push({ label: "All records", to: "/documents/index.php" });
-  }
-  if (currentRecord && params.get("from") === "inventory") {
-    breadcrumbs.push({ label: "Folder inventory", to: `/documents/inventory.php?location_id=${params.get("inventory_location") || ""}` });
   }
   if (currentRecord) breadcrumbs.push({ label: currentRecord.tracking, to: `/documents/view.php?${params}` });
   if (location.pathname !== "/dashboard.php") breadcrumbs.push({ label: pageNames[location.pathname] || "Records" });
@@ -1219,10 +1145,6 @@ function App() {
                 <Icon name="record" />
                 All records
               </Link>
-              <Link className="nav-link" to="/documents/inventory.php">
-                <Icon name="folder" />
-                Folder inventory
-              </Link>
               <Link className="nav-link" to="/reports/index.php">
                 <Icon name="reports" />
                 Reports
@@ -1313,10 +1235,6 @@ function App() {
                 <Route
                   path="/documents/edit.php"
                   element={<Record data={data} notify={setNotice} editing />}
-                />
-                <Route
-                  path="/documents/inventory.php"
-                  element={<Inventory data={data} />}
                 />
                 <Route
                   path="/reports/index.php"

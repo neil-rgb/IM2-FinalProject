@@ -389,78 +389,6 @@
         updateLocations();
     };
 
-    const initFolderInventory = () => {
-        const form = document.querySelector('[data-inventory-selection]');
-        if (!form) {
-            return;
-        }
-
-        const cabinet = form.querySelector('[data-inventory-cabinet]');
-        const drawer = form.querySelector('[data-inventory-drawer]');
-        const folder = form.querySelector('[data-inventory-folder]');
-        const viewButton = form.querySelector('button[type="submit"]');
-        const printButton = document.querySelector('[data-print-inventory]');
-        const locations = Array.from(folder.options).slice(1);
-        const loadedFolder = folder.selectedOptions[0];
-        const loadedFolderId = folder.value;
-
-        const setChoices = (select, placeholder, values, selected = '') => {
-            select.replaceChildren(new Option(placeholder, ''));
-            for (const value of new Set(values)) {
-                select.add(new Option(value, value));
-            }
-            select.value = selected;
-        };
-
-        const updateActions = () => {
-            viewButton.disabled = folder.value === '';
-            if (printButton) {
-                printButton.disabled = folder.value !== loadedFolderId;
-            }
-        };
-
-        const updateFolders = (selected = '') => {
-            for (const option of locations) {
-                const matches = option.dataset.cabinet === cabinet.value && option.dataset.drawer === drawer.value;
-                option.hidden = !matches;
-                option.disabled = !matches;
-            }
-            folder.value = selected;
-            folder.disabled = !drawer.value;
-            updateActions();
-        };
-
-        const updateDrawers = (selected = '') => {
-            const drawers = locations
-                .filter((option) => option.dataset.cabinet === cabinet.value)
-                .map((option) => option.dataset.drawer);
-            setChoices(drawer, 'Choose a drawer', drawers, selected);
-            drawer.disabled = !cabinet.value;
-        };
-
-        for (const location of locations) {
-            location.textContent = location.dataset.folder;
-        }
-        setChoices(cabinet, 'Choose a cabinet', locations.map((option) => option.dataset.cabinet), loadedFolder.dataset.cabinet);
-        cabinet.disabled = false;
-        cabinet.closest('label').hidden = false;
-        drawer.closest('label').hidden = false;
-        updateDrawers(loadedFolder.dataset.drawer);
-        updateFolders(loadedFolderId);
-
-        cabinet.addEventListener('change', () => {
-            updateDrawers();
-            updateFolders();
-        });
-        drawer.addEventListener('change', () => updateFolders());
-        folder.addEventListener('change', updateActions);
-
-        if (printButton) {
-            printButton.hidden = false;
-            printButton.addEventListener('click', () => window.print());
-        }
-    };
-
     const initDocumentForm = (form) => {
         initStorageLocationSelect(form);
 
@@ -667,7 +595,6 @@
     initWorkspaceScale();
     initSearchFilters();
     initRecordListLoading();
-    initFolderInventory();
     document.querySelectorAll('[data-document-form]').forEach(initDocumentForm);
     initAddDocumentModal();
     document.querySelectorAll('[data-record-dialog-trigger]').forEach(initRecordDialog);

@@ -4,7 +4,7 @@ $activeFilterCount = ($searchQuery !== '' ? 1 : 0)
     + ($selectedStatus !== '' ? 1 : 0)
     + (array_key_exists('year', $_GET) && $selectedYear !== '' ? 1 : 0);
 $sidebarQuery = document_browse_query();
-unset($sidebarQuery['from'], $sidebarQuery['inventory_location']);
+unset($sidebarQuery['from']);
 $sidebarQuerySuffix = $sidebarQuery === [] ? '' : '?' . http_build_query($sidebarQuery);
 $sidebarListUrl = 'index.php' . $sidebarQuerySuffix;
 $activeUser = current_user();
@@ -66,10 +66,6 @@ $activeUser = current_user();
             <a class="nav-link<?= ($documentListActive ?? false) ? ' is-active' : '' ?>" href="<?= e($sidebarListUrl) ?>"<?= ($documentListActive ?? false) ? ' aria-current="page"' : '' ?>>
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h10l5 5v13H5z"></path><path d="M15 3v6h5M8 13h8M8 17h8"></path></svg>
                 <span>All records</span>
-            </a>
-            <a class="nav-link<?= ($inventoryPageActive ?? false) ? ' is-active' : '' ?>" href="inventory.php"<?= ($inventoryPageActive ?? false) ? ' aria-current="page"' : '' ?>>
-                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h7l2 2h9v10H3zM3 7V5h7l2 2h9v2M8 14h8"></path></svg>
-                <span>Folder inventory</span>
             </a>
             <a class="nav-link" href="../dashboard.php?profile=1">
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 21h18M5 21V8l7-4 7 4v13M9 10h1M14 10h1M9 14h1M14 14h1M11 21v-4h2v4"></path></svg>
