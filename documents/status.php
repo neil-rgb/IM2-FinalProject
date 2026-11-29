@@ -80,7 +80,7 @@ try {
 
     if (document_is_recycled($connection, $documentId)) {
         $connection->rollBack();
-        $reject('Restore this record before changing its status.');
+        $reject('This record is no longer active.');
     }
 
     if ($currentStatus !== $expectedStatus) {

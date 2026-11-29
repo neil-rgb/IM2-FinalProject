@@ -93,7 +93,7 @@
     .auth-card .system-header { padding: var(--space-3) var(--space-4); }
     .auth-card .intro { margin-bottom: var(--space-4); }
     .auth-card .react-auth-link { margin: var(--space-1) 0; }
-    .records-workspace :is(.inventory-page-heading, .recycle-list-heading, .document-edit-heading, .record-page-heading) {
+    .records-workspace :is(.inventory-page-heading, .document-edit-heading, .record-page-heading) {
         padding-top: 1.75rem;
         padding-bottom: var(--space-6);
     }
@@ -200,4 +200,86 @@
     .document-record-page .record-history-table tbody td:nth-child(4) { grid-column: 1 / -1; }
     .document-record-page .record-history-table tbody td:first-child { font-variant-numeric: tabular-nums; }
     .document-record-page .record-history-table tbody tr:last-child td { border-bottom: 0; }
+}
+
+/* Shared native dropdowns. Browsers can enhance the picker itself when supported. */
+:is(.records-workspace, .document-page) select:not([multiple], [size]) {
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  min-height: var(--field-height);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--rule);
+  border-radius: var(--control-radius);
+  background-color: var(--paper);
+  color: var(--ink);
+  text-align: start;
+  font-family: inherit;
+  font-size: var(--font-body);
+  line-height: var(--leading-label);
+  cursor: pointer;
+}
+:is(.records-workspace, .document-page) select:not([multiple], [size]):is(:hover, :open):where(:enabled) {
+  border-color: var(--rule-strong);
+}
+:is(.records-workspace, .document-page) select:not([multiple], [size]):focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: -2px;
+}
+:is(.records-workspace, .document-page) select:not([multiple], [size])[aria-invalid="true"] {
+  border-color: var(--error);
+  outline-color: var(--error);
+}
+:is(.records-workspace, .document-page) select:not([multiple], [size]):disabled {
+  background-color: var(--rail-surface);
+  color: var(--muted-ink);
+  cursor: not-allowed;
+  opacity: 1;
+}
+@supports (appearance: base-select) {
+  :is(.records-workspace, .document-page) select:not([multiple], [size]),
+  :is(.records-workspace, .document-page) select:not([multiple], [size])::picker(select) {
+    appearance: base-select;
+  }
+  :is(.records-workspace, .document-page) select:not([multiple], [size]) {
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-2);
+  }
+  :is(.records-workspace, .document-page) select:not([multiple], [size])::picker(select) {
+    box-sizing: border-box;
+    inline-size: anchor-size(width);
+    max-block-size: min(20rem, 65dvh);
+    margin-block: var(--space-1);
+    padding: var(--space-1);
+    border: 1px solid var(--rule);
+    border-radius: var(--control-radius);
+    background-color: var(--paper);
+    color: var(--ink);
+    font: inherit;
+  }
+  :is(.records-workspace, .document-page) select:not([multiple], [size]) option {
+    min-block-size: 2.25rem;
+    align-items: center;
+    gap: var(--space-2);
+    padding: var(--space-2);
+    border-radius: calc(var(--control-radius) / 2);
+    white-space: normal;
+    overflow-wrap: anywhere;
+    cursor: pointer;
+  }
+  :is(.records-workspace, .document-page) select:not([multiple], [size]) option:hover {
+    background-color: var(--lane-surface);
+  }
+  :is(.records-workspace, .document-page) select:not([multiple], [size]) option:checked {
+    background-color: var(--control-fill);
+    font-weight: 600;
+  }
+  :is(.records-workspace, .document-page) select:not([multiple], [size]) option:focus-visible {
+    outline: 2px solid var(--focus);
+    outline-offset: -2px;
+  }
+  :is(.records-workspace, .document-page) select:not([multiple], [size]) option::checkmark {
+    order: 1;
+    margin-inline-start: auto;
+  }
 }

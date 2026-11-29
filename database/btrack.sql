@@ -95,6 +95,7 @@ CREATE TABLE Document_Soft_Copies (
   FOREIGN KEY (document_id) REFERENCES Documents(document_id)
 ) ENGINE=InnoDB;
 
+-- Legacy removal markers keep previously removed records out of the active registry.
 CREATE TABLE Document_Recycle_Bin (
   document_id INT PRIMARY KEY,
   deleted_by  INT NOT NULL,

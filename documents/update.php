@@ -169,8 +169,8 @@ try {
 
     if (document_is_recycled($connection, $documentId)) {
         $connection->rollBack();
-        flash('error', 'Record in Recycle Bin', 'Restore this record before editing its details.');
-        redirect($recordUrl, 303);
+        flash('error', 'Record unavailable', 'This record is no longer active.');
+        redirect('index.php', 303);
     }
 
     $updateQuery = $connection->prepare(

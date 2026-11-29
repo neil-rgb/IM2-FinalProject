@@ -1,4 +1,6 @@
 (() => {
+    const selectPickerIsOpen = () => CSS.supports('selector(select:open)') && Boolean(document.querySelector('select:open'));
+
     const initAuthForm = () => {
         const form = document.querySelector('[data-auth-form]');
 
@@ -99,6 +101,20 @@
         const profileToggle = sidebar?.querySelector('[data-profile-toggle]');
         const profileEditor = sidebar?.querySelector('#sidebar-profile-editor');
         const profileBack = sidebar?.querySelector('[data-profile-back]');
+        const profileCity = profileEditor?.querySelector('[name="city_code"]');
+        const profileBarangay = profileEditor?.querySelector('[name="barangay_code"]');
+        if (profileCity && profileBarangay) {
+            profileCity.addEventListener('change', () => {
+                const options = profileCity.selectedOptions[0]?.dataset.barangayOptions;
+                const barangays = options ? Object.entries(JSON.parse(options)) : [];
+                profileBarangay.replaceChildren(
+                    new Option('Choose a barangay', ''),
+                    ...barangays.map(([code, name]) => new Option(name, code))
+                );
+                profileBarangay.disabled = barangays.length === 0;
+                profileBarangay.closest('label').hidden = profileBarangay.disabled;
+            });
+        }
 
         if (!sidebar || !toggle || !backdrop) {
             return;
@@ -123,7 +139,7 @@
             isOpen = true;
             syncSidebar();
 
-            const profileField = sidebar.querySelector('#sidebar-profile-editor:not([hidden]) input:not([type="hidden"])');
+            const profileField = sidebar.querySelector('#sidebar-profile-editor:not([hidden]) select, #sidebar-profile-editor:not([hidden]) input:not([type="hidden"])');
             const firstNavigationLink = sidebar.querySelector('.primary-nav .nav-link');
             (profileField || firstNavigationLink)?.focus({ preventScroll: true });
         };
@@ -208,7 +224,7 @@
                 return;
             }
 
-            if (event.key === 'Escape') {
+            if (event.key === 'Escape' && !selectPickerIsOpen()) {
                 event.preventDefault();
                 closeSidebar();
                 return;
@@ -301,7 +317,7 @@
         });
 
         form.addEventListener('keydown', (event) => {
-            if (event.key === 'Escape' && !panel.hidden) {
+            if (event.key === 'Escape' && !panel.hidden && !selectPickerIsOpen()) {
                 event.preventDefault();
                 closeFilters(true);
             }
@@ -538,7 +554,7 @@
                 return;
             }
 
-            if (event.key === 'Escape') {
+            if (event.key === 'Escape' && !selectPickerIsOpen()) {
                 event.preventDefault();
                 closeModal();
                 return;

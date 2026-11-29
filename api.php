@@ -1,6 +1,7 @@
 <?php
 declare(strict_types=1);
 require_once __DIR__ . '/includes/auth.php';
+require_once __DIR__ . '/includes/barangay-location.php';
 header('Content-Type: application/json; charset=UTF-8');
 header('Cache-Control: no-store');
 if (query_value('auth') === '1') {
@@ -29,7 +30,14 @@ try {
     }
     if (query_value('record') !== '') {
         $id = filter_var(query_value('record'), FILTER_VALIDATE_INT);
-        $record = $db->prepare('SELECT d.*, b.deleted_at, u.full_name AS recorded_by_name, a.file_name AS soft_copy_name FROM Documents d JOIN Users u ON u.user_id=d.recorded_by LEFT JOIN Document_Recycle_Bin b ON b.document_id=d.document_id LEFT JOIN Document_Soft_Copies a ON a.document_id=d.document_id WHERE d.document_id=?');
+        $record = $db->prepare(
+            'SELECT d.*, u.full_name AS recorded_by_name, a.file_name AS soft_copy_name
+             FROM Documents d
+             JOIN Users u ON u.user_id = d.recorded_by
+             LEFT JOIN Document_Soft_Copies a ON a.document_id = d.document_id
+             WHERE d.document_id = ?
+               AND NOT EXISTS (SELECT 1 FROM Document_Recycle_Bin b WHERE b.document_id = d.document_id)'
+        );
         $record->execute([$id ?: 0]);
         $document = $record->fetch();
         if (!$document) {
@@ -42,13 +50,13 @@ try {
         echo json_encode(['document' => $document, 'history' => $history->fetchAll()]);
         exit;
     }
+    $profile = $db->query('SELECT barangay_name,location,office_address,contact_number FROM Barangay_Profile WHERE profile_id=1')->fetch();
     echo json_encode([
         'user' => current_user(), 'csrf' => csrf_token(), 'today' => date('Y-m-d'),
         'documents' => fetch_documents(),
         'types' => $db->query('SELECT * FROM Document_Types ORDER BY type_id')->fetchAll(),
         'locations' => $db->query('SELECT * FROM Storage_Locations WHERE type_id IS NOT NULL ORDER BY type_id,cabinet,drawer,folder')->fetchAll(),
-        'profile' => $db->query('SELECT barangay_name,location,office_address,contact_number FROM Barangay_Profile WHERE profile_id=1')->fetch() ?: null,
-        'recycled' => $db->query('SELECT d.document_id,d.tracking_number,d.title,b.deleted_at FROM Documents d JOIN Document_Recycle_Bin b ON b.document_id=d.document_id ORDER BY b.deleted_at DESC')->fetchAll(),
+        'profile' => $profile ? $profile + barangay_profile_selection($profile) : null,
         'notice' => pull_flash()
     ]);
 } catch (PDOException $error) {

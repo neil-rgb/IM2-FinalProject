@@ -1,8 +1,9 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import {
   BrowserRouter,
   Link,
+  matchPath,
   Route,
   Routes,
   useLocation,
@@ -17,6 +18,7 @@ import {
   useQueryClient,
 } from "@tanstack/react-query";
 import "./react.css";
+import albayLocations from "../includes/albay-locations.json";
 
 const base = document.getElementById("btrack-app").dataset.base;
 const url = (path) => base + path;
@@ -63,7 +65,6 @@ function Icon({ name }) {
     building:
       "M3 21h18M5 21V8l7-4 7 4v13M9 10h1M14 10h1M9 14h1M14 14h1M11 21v-4h2v4",
     reports: "M4 19V5m0 14h16M8 16v-4m4 4V8m4 8V5",
-    trash: "M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 10v7m4-7v7",
     exit: "M10 4H5v16h5M14 8l4 4-4 4M18 12H9",
     plus: "M12 4v16M4 12h16",
     edit: "M4 20l1-5L17 3l4 4L9 19zM14 6l4 4",
@@ -312,7 +313,7 @@ function DocumentForm({ data, document, notify, onDone, onCancel }) {
 
 function Records({ data, list, notify }) {
   const [params, setParams] = useSearchParams();
-  const [adding, setAdding] = useState(params.has("add"));
+  const [adding, setAdding] = useState(false);
   const suffix = params.toString() ? `?${params}` : "";
   const boardParams = new URLSearchParams(params);
   boardParams.delete("category");
@@ -356,20 +357,29 @@ function Records({ data, list, notify }) {
           <Link
             to={`/dashboard.php${boardSuffix}`}
             className={!list ? "is-active" : ""}
+            aria-current={!list ? "page" : undefined}
           >
             Board
           </Link>
           <Link
             to={`/documents/index.php${suffix}`}
             className={list ? "is-active" : ""}
+            aria-current={list ? "page" : undefined}
           >
             List
           </Link>
         </nav>
+        <button
+          className="button button--primary"
+          onClick={() => setAdding(true)}
+        >
+          <Icon name="plus" />
+          Record document
+        </button>
         {list && (
           <label className="list-category-control">
             <select
-              className="button button--secondary list-category-select"
+              className="list-category-select"
               aria-label="Choose document category"
               value={params.get("category") || ""}
               onChange={(event) => {
@@ -389,70 +399,65 @@ function Records({ data, list, notify }) {
             </select>
           </label>
         )}
-        <button
-          className="button button--primary"
-          onClick={() => setAdding(true)}
-        >
-          <Icon name="plus" />
-          Record document
-        </button>
         <span className="react-result-count" role="status">{docs.length} {docs.length === 1 ? "record" : "records"}</span>
       </div>
-      {docs.length === 0 && (
-        <div className="list-state">
-          <h3>
-            {data.documents.length
-              ? "No matching records"
-              : "No documents recorded yet"}
-          </h3>
-          <p>
-            {data.documents.length
-              ? "Adjust the search or clear your filters."
-              : "Record your first document to get started."}
-          </p>
-          {data.documents.length > 0 && <button className="button button--secondary" type="button" onClick={() => setParams({})}>Clear search and filters</button>}
-        </div>
-      )}
-      {docs.length > 0 && (list ? (
-        <RecordTable documents={docs} showCategory={false} />
-      ) : (
-        <section className="cabinet-board" aria-label="Document cabinets" tabIndex={0}>
-          {data.types.map((type) => (
-            <article className="cabinet" key={type.type_id}>
-              <header className="cabinet-header">
-                <h3 title={type.type_name}>{type.type_name}</h3>
-                <span className="cabinet-count" aria-label={`${docs.filter((d) => d.category === type.type_name).length} records`}>
-                  {docs.filter((d) => d.category === type.type_name).length}
-                </span>
-                <p className="cabinet-number">
-                  CABINET {String(type.type_id - 400).padStart(2, "0")}
-                </p>
-              </header>
-              <div className="cabinet-body">
-                {!docs.some(d => d.category === type.type_name) && <p className="cabinet-empty-message">No records in this category.</p>}
-                {docs
-                  .filter((d) => d.category === type.type_name)
-                  .map((document) => (
-                    <Link
-                      className="document-folder"
-                      reloadDocument
-                      key={document.id}
-                      to={`/documents/view.php?id=${document.id}&${params}`}
-                    >
-                      <span className="document-code">{document.tracking}</span>
-                      <h4>{document.title}</h4>
-                      <div className="document-recorded">
-                        <span>Recorded</span>
-                        <time dateTime={document.recorded_at.slice(0, 10)}>{document.recorded_at.slice(0, 10)}</time>
-                      </div>
-                    </Link>
-                  ))}
-              </div>
-            </article>
-          ))}
-        </section>
-      ))}
-      {adding && (
+      <div className="records-results" key={list ? "list" : "board"}>
+        {docs.length === 0 && (
+          <div className="list-state">
+            <h3>
+              {data.documents.length
+                ? "No matching records"
+                : "No documents recorded yet"}
+            </h3>
+            <p>
+              {data.documents.length
+                ? "Adjust the search or clear your filters."
+                : "Record your first document to get started."}
+            </p>
+            {data.documents.length > 0 && <button className="button button--secondary" type="button" onClick={() => setParams({})}>Clear search and filters</button>}
+          </div>
+        )}
+        {docs.length > 0 && (list ? (
+          <RecordTable documents={docs} showCategory={false} />
+        ) : (
+          <section className="cabinet-board" aria-label="Document cabinets" tabIndex={0}>
+            {data.types.map((type) => (
+              <article className="cabinet" key={type.type_id}>
+                <header className="cabinet-header">
+                  <h3 title={type.type_name}>{type.type_name}</h3>
+                  <span className="cabinet-count" aria-label={`${docs.filter((d) => d.category === type.type_name).length} records`}>
+                    {docs.filter((d) => d.category === type.type_name).length}
+                  </span>
+                  <p className="cabinet-number">
+                    CABINET {String(type.type_id - 400).padStart(2, "0")}
+                  </p>
+                </header>
+                <div className="cabinet-body">
+                  {!docs.some(d => d.category === type.type_name) && <p className="cabinet-empty-message">No records in this category.</p>}
+                  {docs
+                    .filter((d) => d.category === type.type_name)
+                    .map((document) => (
+                      <Link
+                        className="document-folder"
+                        reloadDocument
+                        key={document.id}
+                        to={`/documents/view.php?id=${document.id}&${params}`}
+                      >
+                        <span className="document-code">{document.tracking}</span>
+                        <h4>{document.title}</h4>
+                        <div className="document-recorded">
+                          <span>Recorded</span>
+                          <time dateTime={document.recorded_at.slice(0, 10)}>{document.recorded_at.slice(0, 10)}</time>
+                        </div>
+                      </Link>
+                    ))}
+                </div>
+              </article>
+            ))}
+          </section>
+        ))}
+      </div>
+      {(adding || params.has("add")) && (
         <Popup title="Record document" onClose={close} kind="form">
           <DocumentForm
             data={data}
@@ -533,7 +538,7 @@ function Record({ data, notify, editing }) {
     queryFn: () => request(`api.php?record=${encodeURIComponent(id || "")}`),
   });
   const save = useSave(data, notify);
-  const [action, setAction] = useState(null);
+  const [changingStatus, setChangingStatus] = useState(false);
   if (query.isPending) return <div className="page-transition-placeholder" aria-busy="true" aria-label="Opening record" />;
   if (query.error)
     return <ErrorMessage error={query.error} retry={query.refetch} />;
@@ -555,31 +560,15 @@ function Record({ data, notify, editing }) {
     event.preventDefault();
     const body = new FormData(event.currentTarget);
     body.set("document_id", document.document_id);
-    body.set("action", "move");
     body.set("current_status", document.status);
     try {
-      const result = await save.mutateAsync({
-        path:
-          action === "status"
-            ? "documents/status.php"
-            : "documents/recycle-bin.php",
-        body,
-      });
-      setAction(null);
-      if (action === "delete") {
-        const destination = new URL(
-          result.redirect,
-          new URL(url("documents/recycle-bin.php"), window.location.origin),
-        );
-        navigate(
-          destination.pathname.slice(base.length - 1) + destination.search,
-        );
-      }
+      await save.mutateAsync({ path: "documents/status.php", body });
+      setChangingStatus(false);
     } catch {
       /* Keep the dialog and its entered remark open for correction. */
     }
   };
-  if (editing && !document.deleted_at)
+  if (editing)
     return (
       <>
         <header className="record-detail-heading document-edit-heading">
@@ -606,42 +595,19 @@ function Record({ data, notify, editing }) {
           <h1>{document.title}</h1>
         </div>
         <div className="react-actions">
-          <span className="record-status">
-            {document.deleted_at ? "In Recycle Bin" : document.status}
-          </span>
-          {!document.deleted_at && (
-            <>
-              {next && (
-                <button
-                  className="button button--secondary"
-                  onClick={() => {
-                    save.reset();
-                    setAction("status");
-                  }}
-                >
-                  Change status
-                </button>
-              )}
-              <Link
-                className="button button--primary"
-                to={`/documents/edit.php?${params}`}
-              >
-                <Icon name="edit" />
-                Edit details
-              </Link>
-              <button
-                className="button button--secondary"
-                aria-label="Move to Recycle Bin"
-                title="Move to Recycle Bin"
-                onClick={() => {
-                  save.reset();
-                  setAction("delete");
-                }}
-              >
-                <Icon name="trash" />
-              </button>
-            </>
+          <span className="record-status">{document.status}</span>
+          {next && (
+            <button className="button button--secondary" onClick={() => {
+              save.reset();
+              setChangingStatus(true);
+            }}>
+              Change status
+            </button>
           )}
+          <Link className="button button--primary" to={`/documents/edit.php?${params}`}>
+            <Icon name="edit" />
+            Edit details
+          </Link>
         </div>
       </header>
       <div className="record-detail-columns record-overview-columns">
@@ -721,34 +687,23 @@ function Record({ data, notify, editing }) {
           </table>
         </div>
       </section>
-      {action && (
+      {changingStatus && (
         <Popup
-          title={
-            action === "status"
-              ? `Change status to ${next}?`
-              : "Move record to Recycle Bin?"
-          }
-          onClose={() => !save.isPending && setAction(null)}
+          title={`Change status to ${next}?`}
+          onClose={() => !save.isPending && setChangingStatus(false)}
         >
           <form className="react-form" onSubmit={perform}>
             <ErrorMessage error={save.error} />
-            {action === "status" ? (
-              <label className="modal-field">
-                <span>Processing remark *</span>
-                <textarea name="remarks" required maxLength={255} />
-              </label>
-            ) : (
-              <p>
-                {document.tracking_number} will leave active records. You can
-                restore it from the Recycle Bin.
-              </p>
-            )}
+            <label className="modal-field">
+              <span>Processing remark *</span>
+              <textarea name="remarks" required maxLength={255} />
+            </label>
             <div className="form-actions">
               <button
                 type="button"
                 disabled={save.isPending}
                 className="button button--secondary"
-                onClick={() => setAction(null)}
+                onClick={() => setChangingStatus(false)}
               >
                 Cancel
               </button>
@@ -761,76 +716,6 @@ function Record({ data, notify, editing }) {
             </div>
           </form>
         </Popup>
-      )}
-    </>
-  );
-}
-
-function RecycleBin({ data, notify }) {
-  const save = useSave(data, notify);
-  return (
-    <>
-      <header className="record-detail-heading recycle-list-heading">
-        <div>
-          <h1>Recycle Bin</h1>
-          <p>Restore deleted records when you need them again.</p>
-        </div>
-        <span>{data.recycled.length} {data.recycled.length === 1 ? "record" : "records"}</span>
-      </header>
-      <ErrorMessage error={save.error} />
-      {data.recycled.length === 0 ? (
-        <section className="recycle-list-empty" aria-label="Empty Recycle Bin">
-          <Icon name="trash" />
-          <h2>No deleted records</h2>
-          <p>Records moved to the Recycle Bin will appear here.</p>
-          <Link to="/documents/index.php">Back to all records</Link>
-        </section>
-      ) : (
-        <div className="record-table-wrap document-list-wrap" role="region" aria-label="Deleted document records" tabIndex={0}>
-          <table className="record-table document-list-table recycle-list-table">
-            <caption className="sr-only">Deleted documents with deletion dates and restore actions</caption>
-            <colgroup><col className="list-code-column" /><col /><col className="recycle-date-column" /><col className="recycle-action-column" /></colgroup>
-            <thead>
-              <tr>
-                <th scope="col">Document code</th>
-                <th scope="col">Document title</th>
-                <th scope="col">Deleted</th>
-                <th scope="col">Action</th>
-              </tr>
-            </thead>
-            <tbody>
-              {data.recycled.map((row) => (
-                <tr key={row.document_id}>
-                  <td>{row.tracking_number}</td>
-                  <td>
-                    <Link className="record-title" reloadDocument to={`/documents/view.php?id=${row.document_id}`}>
-                      {row.title}
-                    </Link>
-                  </td>
-                  <td><time className="recycle-deleted-date" dateTime={row.deleted_at.replace(" ", "T")}><span>{row.deleted_at.slice(0, 10)}</span><span>{row.deleted_at.slice(11, 19)}</span></time></td>
-                  <td>
-                    <button
-                      className="button button--secondary recycle-restore-button"
-                      aria-label={`Restore ${row.tracking_number}`}
-                      disabled={save.isPending}
-                      onClick={() => {
-                        const body = new FormData();
-                        body.set("action", "restore");
-                        body.set("document_id", row.document_id);
-                        save.mutate({
-                          path: "documents/recycle-bin.php",
-                          body,
-                        });
-                      }}
-                    >
-                      {save.isPending && String(save.variables?.body.get("document_id")) === String(row.document_id) ? "Restoring…" : "Restore"}
-                    </button>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
       )}
     </>
   );
@@ -994,6 +879,15 @@ function Reports({ data }) {
 
 function Profile({ data, notify, onClose }) {
   const save = useSave(data, notify);
+  const [cityCode, setCityCode] = useState(data.profile?.city_code || "");
+  const [barangayCode, setBarangayCode] = useState(data.profile?.barangay_code || "");
+  const locality = albayLocations.localities[cityCode];
+  const cityField = useRef(null);
+
+  useEffect(() => {
+    cityField.current?.focus({ preventScroll: true });
+  }, []);
+
   return (
     <section className="sidebar-profile-editor" aria-labelledby="barangay-profile-title">
       <header className="sidebar-profile-editor__heading">
@@ -1001,6 +895,7 @@ function Profile({ data, notify, onClose }) {
       </header>
       <form
         className="sidebar-profile-form"
+        aria-busy={save.isPending}
         onSubmit={async (event) => {
           event.preventDefault();
           const body = new FormData(event.currentTarget);
@@ -1012,42 +907,58 @@ function Profile({ data, notify, onClose }) {
         }}
       >
         <ErrorMessage error={save.error} />
-        <fieldset disabled={save.isPending}>
-        {[
-          ["barangay_name", "Barangay name", 150],
-          ["location", "Location", 180],
-          ["office_address", "Office address", 255],
-          ["contact_number", "Contact number", 40],
-        ].map(([name, label, maxLength]) => (
-          <label className="sidebar-profile-field" key={name}>
-            <span>{label} *</span>
-            {name === "office_address" ? (
-              <textarea name={name} defaultValue={data.profile?.[name] || ""} maxLength={maxLength} rows={2} required />
-            ) : (
-            <input
-              name={name}
-              type={name === "contact_number" ? "tel" : "text"}
-              autoComplete={name === "contact_number" ? "tel" : "off"}
-              placeholder={name === "location" ? "City / Municipality, Province" : undefined}
-              defaultValue={data.profile?.[name] || ""}
-              maxLength={maxLength}
-              required
-            />
+        <fieldset className="sidebar-profile-fields" disabled={save.isPending}>
+          <fieldset className="sidebar-profile-group">
+            <legend>
+              <span className="sidebar-profile-group-title">
+                Location <small><span className="sr-only">Province: </span>{albayLocations.province}</small>
+              </span>
+            </legend>
+            <label className="sidebar-profile-field">
+              <span>City or municipality <b aria-hidden="true">*</b></span>
+              <select ref={cityField} name="city_code" value={cityCode} required onChange={(event) => {
+                setCityCode(event.target.value);
+                setBarangayCode("");
+              }}>
+                <option value="">Choose a city or municipality</option>
+                {[["city", "Cities"], ["municipality", "Municipalities"]].map(([kind, label]) => (
+                  <optgroup key={kind} label={label}>
+                    {Object.entries(albayLocations.localities)
+                      .filter(([, place]) => place.kind === kind)
+                      .map(([code, place]) => <option key={code} value={code}>{place.name}</option>)}
+                  </optgroup>
+                ))}
+              </select>
+            </label>
+            {locality && (
+              <label className="sidebar-profile-field">
+                <span>Barangay <b aria-hidden="true">*</b></span>
+                <select name="barangay_code" value={barangayCode} required onChange={(event) => setBarangayCode(event.target.value)}>
+                  <option value="">Choose a barangay</option>
+                  {Object.entries(locality.barangays).map(([code, name]) => (
+                    <option key={code} value={code}>{name}</option>
+                  ))}
+                </select>
+              </label>
             )}
-          </label>
-        ))}
-        <div className="form-actions">
-          <button
-            type="button"
-            className="button button--secondary"
-            onClick={onClose}
-          >
-            Cancel
-          </button>
-          <button disabled={save.isPending} className="button button--primary">
-            {save.isPending ? "Saving…" : "Save changes"}
-          </button>
-        </div>
+          </fieldset>
+          <fieldset className="sidebar-profile-group">
+            <legend>Office details</legend>
+            <label className="sidebar-profile-field">
+              <span>Office address <b aria-hidden="true">*</b></span>
+              <textarea name="office_address" defaultValue={data.profile?.office_address || ""} placeholder="Street, purok, or landmark" maxLength={255} rows={2} required />
+            </label>
+            <label className="sidebar-profile-field">
+              <span>Contact number <b aria-hidden="true">*</b></span>
+              <input name="contact_number" type="tel" autoComplete="tel" defaultValue={data.profile?.contact_number || ""} maxLength={40} required />
+            </label>
+          </fieldset>
+          <div className="form-actions">
+            <button type="button" className="button button--secondary" onClick={onClose}>Cancel</button>
+            <button disabled={save.isPending} className="button button--primary">
+              {save.isPending ? "Saving…" : "Save changes"}
+            </button>
+          </div>
         </fieldset>
       </form>
     </section>
@@ -1067,25 +978,40 @@ function App() {
   const location = useLocation();
   const navigate = useNavigate();
   const searchInput = useRef(null);
+  const profileTrigger = useRef(null);
+  const isRecordsView = matchPath("/dashboard.php", location.pathname) ||
+    matchPath("/documents/index.php", location.pathname);
+  const workspaceRef = useRef(null);
+  const sidebarRef = useRef(null);
+  const dashboardRef = useRef(null);
+  const hasWorkspace = !query.isPending && !query.error;
+  useLayoutEffect(() => {
+    if (!hasWorkspace) return;
+    const workspace = workspaceRef.current;
+    const sidebar = sidebarRef.current;
+    const dashboard = dashboardRef.current;
+    const measure = () => {
+      const width = workspace.getBoundingClientRect().width;
+      if (!width) return;
+      const sidebarWidth = sidebar.getBoundingClientRect().width;
+      const scale = (width - sidebarWidth) / width;
+      workspace.style.setProperty("--dashboard-shift", `${sidebarWidth}px`);
+      workspace.style.setProperty("--dashboard-scale", String(scale));
+      // Keep the page's scroll height in step with the scaled dashboard.
+      const heightReduction = Math.floor(dashboard.offsetHeight * (1 - scale));
+      workspace.style.setProperty("--dashboard-height-reduction", `${heightReduction}px`);
+    };
+
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(sidebar, { box: "border-box" });
+    observer.observe(dashboard, { box: "border-box" });
+    return () => observer.disconnect();
+  }, [hasWorkspace]);
   useEffect(() => {
     document.body.classList.toggle("sidebar-open", open);
     return () => document.body.classList.remove("sidebar-open");
   }, [open]);
-  useEffect(() => {
-    const workspace = document.querySelector(".react-workspace");
-    const main = workspace?.querySelector(".main-content");
-    if (!main || !CSS.supports("zoom", "1")) return;
-    const observer = new ResizeObserver(([entry]) => {
-      const width = workspace.getBoundingClientRect().width;
-      if (width > 0)
-        workspace.style.setProperty(
-          "--workspace-content-scale",
-          String(Math.min(1, entry.contentRect.width / width)),
-        );
-    });
-    observer.observe(main);
-    return () => observer.disconnect();
-  }, [query.isPending]);
   useEffect(() => {
     if (params.has("profile")) {
       setProfile(true);
@@ -1103,7 +1029,9 @@ function App() {
   }, [location.pathname]);
   useEffect(() => {
     const handleKey = (event) => {
-      if (event.key === "Escape") setOpen(false);
+      if (event.key !== "Escape" || event.defaultPrevented) return;
+      const pickerOpen = CSS.supports("selector(select:open)") && document.querySelector("select:open");
+      if (!pickerOpen) setOpen(false);
     };
     window.addEventListener("keydown", handleKey);
     return () => window.removeEventListener("keydown", handleKey);
@@ -1135,7 +1063,6 @@ function App() {
     "/documents/index.php": "All records",
     "/documents/view.php": "Record details",
     "/documents/edit.php": "Edit details",
-    "/documents/recycle-bin.php": "Recycle Bin",
     "/documents/inventory.php": "Folder inventory",
     "/reports/index.php": "Reports",
   };
@@ -1145,6 +1072,7 @@ function App() {
       params.delete("profile");
       setParams(params, { replace: true });
     }
+    requestAnimationFrame(() => profileTrigger.current?.focus({ preventScroll: true }));
   };
   const currentRecord = data.documents.find(
     (row) => String(row.id) === params.get("id"),
@@ -1175,8 +1103,9 @@ function App() {
       <a className="skip-link" href="#main-content">
         Skip to main content
       </a>
-      <div className="app-shell records-workspace react-workspace">
+      <div className="app-shell records-workspace react-workspace" ref={workspaceRef}>
         <aside
+          ref={sidebarRef}
           className={`sidebar${profile ? " is-editing-profile" : ""}`}
           id="app-sidebar"
           aria-label="Primary navigation"
@@ -1300,6 +1229,7 @@ function App() {
               </Link>
               <button
                 className="nav-link"
+                ref={profileTrigger}
                 onClick={() => {
                   setProfile(true);
                 }}
@@ -1307,13 +1237,9 @@ function App() {
                 <Icon name="building" />
                 Barangay info
               </button>
-              <Link className="nav-link" to="/documents/recycle-bin.php">
-                <Icon name="trash" />
-                Recycle Bin
-              </Link>
             </nav>
           </div>
-          <footer className="sidebar-footer">
+          <footer className="sidebar-footer" hidden={profile}>
             <div className="operator-panel">
               <span>SECRETARY</span>
               <strong>{data.user.full_name}</strong>
@@ -1327,15 +1253,16 @@ function App() {
             </form>
           </footer>
         </aside>
-        {open && (
-          <button
-            className="sidebar-backdrop react-backdrop"
-            aria-label="Close menu"
-            onClick={() => setOpen(false)}
-          />
-        )}
+        <button
+          className={`sidebar-backdrop react-backdrop${open ? " is-visible" : ""}`}
+          aria-label="Close menu"
+          aria-hidden={!open}
+          tabIndex={-1}
+          disabled={!open}
+          onClick={() => setOpen(false)}
+        />
         <main className="main-content" id="main-content">
-          <div className="records-content">
+          <div className="records-content" ref={dashboardRef}>
             <header className="records-header">
               <button
                 className="menu-toggle"
@@ -1344,9 +1271,10 @@ function App() {
                 aria-controls="app-sidebar"
                 onClick={() => {
                   setOpen(true);
-                  requestAnimationFrame(() =>
-                    document.querySelector(".primary-nav a")?.focus(),
-                  );
+                  requestAnimationFrame(() => {
+                    const target = profile ? 'select[name="city_code"]' : ".primary-nav a";
+                    sidebarRef.current?.querySelector(target)?.focus({ preventScroll: true });
+                  });
                 }}
               >
                 <Icon name="menu" />
@@ -1365,7 +1293,10 @@ function App() {
                 </ol>
               </nav>
             </header>
-            <div className="react-page" key={location.pathname}>
+            <div
+              className={isRecordsView ? "react-records-page" : "react-page"}
+              key={isRecordsView ? "records" : location.pathname}
+            >
               <Routes>
                 <Route
                   path="/dashboard.php"
@@ -1382,10 +1313,6 @@ function App() {
                 <Route
                   path="/documents/edit.php"
                   element={<Record data={data} notify={setNotice} editing />}
-                />
-                <Route
-                  path="/documents/recycle-bin.php"
-                  element={<RecycleBin data={data} notify={setNotice} />}
                 />
                 <Route
                   path="/documents/inventory.php"

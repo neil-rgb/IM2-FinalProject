@@ -23,6 +23,7 @@
 }
 .react-workspace .records-toolbar .dashboard-tabs {
   flex: 0 0 auto;
+  grid-template-columns: repeat(2, 4.5rem);
 }
 .react-workspace .records-toolbar .button {
   min-height: var(--button-height);
@@ -33,14 +34,7 @@
   font-size: var(--font-body);
 }
 .react-workspace .list-category-control { display: inline-flex; min-width: 0; }
-.react-workspace .list-category-select {
-  min-width: 11.5rem;
-  min-height: var(--button-height);
-  justify-content: space-between;
-  text-align: left;
-  font-size: var(--font-body);
-  cursor: pointer;
-}
+.react-workspace .list-category-select { inline-size: 14rem; }
 .react-workspace .cabinet-board {
   align-items: start;
   scroll-snap-type: x proximity;
@@ -142,66 +136,6 @@
 .list-record-status--pending { color: var(--warning); }
 .list-record-status--in-process { color: var(--ink); }
 .list-record-status--completed { color: var(--success); }
-.react-workspace .recycle-list-heading {
-  align-items: center;
-  padding-block: 1rem;
-}
-.recycle-list-heading h1 {
-  margin: 0;
-  font-size: var(--font-title);
-  font-weight: 600;
-}
-.recycle-list-heading p {
-  margin: 0.375rem 0 0;
-  font-size: var(--font-body);
-  color: var(--muted-ink);
-}
-.recycle-list-heading > span {
-  color: var(--muted-ink);
-  font-size: var(--font-small);
-  white-space: nowrap;
-}
-.recycle-list-table .recycle-date-column { width: 10rem; }
-.recycle-list-table .recycle-action-column { width: 7rem; }
-.react-workspace .recycle-list-table { min-width: 43rem; }
-.react-workspace .recycle-list-table td:nth-child(3) {
-  color: var(--ink);
-}
-.react-workspace .recycle-list-table :is(th, td):last-child {
-  text-align: right;
-}
-.recycle-deleted-date {
-  display: grid;
-  gap: 0.125rem;
-  font-variant-numeric: tabular-nums;
-}
-.recycle-deleted-date > span:last-child {
-  color: var(--muted-ink);
-}
-.react-workspace .recycle-restore-button {
-  min-height: 2.25rem;
-  padding: 0.375rem 0.625rem;
-  font-size: var(--font-small);
-  font-weight: 500;
-}
-.react-workspace .recycle-restore-button:disabled {
-  opacity: 0.6;
-  cursor: wait;
-}
-.recycle-list-empty {
-  display: grid;
-  justify-items: center;
-  gap: 0.625rem;
-  padding: 2rem 1rem;
-  background: var(--rail-surface);
-  border: 1px solid var(--surface-rule);
-  border-radius: var(--panel-radius);
-  text-align: center;
-}
-.recycle-list-empty > svg { width: 1.5rem; height: 1.5rem; }
-.recycle-list-empty h2 { margin: 0; font-size: var(--font-emphasis); }
-.recycle-list-empty p { margin: 0; color: var(--muted-ink); font-size: var(--font-body); }
-.recycle-list-empty a { font-size: var(--font-body); text-underline-offset: 0.2em; }
 .react-barangay svg {
   width: 3rem;
   height: 3rem;
@@ -600,12 +534,6 @@
     gap: 1rem;
   }
 }
-.document-entry-form--compact .modal-field select:disabled {
-  color: var(--muted-ink);
-  background: var(--control-fill);
-  cursor: not-allowed;
-  opacity: 1;
-}
 .document-entry-form--compact .document-entry-attachment input {
   padding: 0.25rem;
   font-size: var(--font-small);
@@ -655,15 +583,6 @@
 }
 .react-filters select {
   width: 100%;
-  min-width: 0;
-  min-height: 2.5rem;
-  padding: 0.375rem 0.5rem;
-  color: var(--ink);
-  background: var(--paper);
-  border: 1px solid var(--rule);
-  border-radius: var(--control-radius);
-  font-family: inherit;
-  font-size: var(--font-body);
 }
 .react-filters-heading {
   display: flex;
@@ -687,7 +606,7 @@
 }
 .react-filters-heading button:hover:not(:disabled) { background: var(--control-fill); }
 .react-filters-heading button:disabled { color: var(--muted-ink); opacity: 0.6; cursor: default; text-decoration: none; }
-.react-filters :is(select, button):focus-visible {
+.react-filters button:focus-visible {
   outline: 2px solid var(--focus);
   outline-offset: 2px;
 }
@@ -811,8 +730,8 @@
 @media (max-width: 36rem) {
   .inventory-controls { flex-wrap: wrap; }
   .inventory-controls .react-inventory-select { flex-basis: 100%; }
-  .react-workspace .list-category-control { flex: 1 1 100%; }
-  .react-workspace .list-category-select { width: 100%; }
+  .react-workspace .list-category-control { flex: 1 1 100%; order: 1; }
+  .react-workspace .list-category-select { inline-size: 100%; }
   .report-page-heading { align-items: flex-start; flex-direction: column; }
   .report-type-picker { grid-template-columns: minmax(0, 1fr); }
 }
@@ -849,6 +768,12 @@
   .inventory-page .list-record-status { color: #000; }
 }
 @media (prefers-reduced-motion: no-preference) {
+  .react-workspace .dashboard-tabs a {
+    transition: background-color 140ms ease, color 140ms ease;
+  }
+  .records-results {
+    animation: records-arrive 140ms ease-out;
+  }
   .react-page,
   .react-toast {
     animation: react-arrive 160ms ease-out;
@@ -860,6 +785,10 @@
     to {
       opacity: 1;
     }
+  }
+  @keyframes records-arrive {
+    from { opacity: 0.6; }
+    to { opacity: 1; }
   }
 }
 @media (max-width: 64rem) {
@@ -893,47 +822,85 @@
 .react-workspace .nav-link {
   text-align: left;
 }
-.react-workspace .sidebar-profile-editor .react-form {
-  padding: 0.5rem 0;
-}
-.react-workspace .sidebar-profile-editor .form-actions {
-  flex-wrap: wrap;
-}
 .react-workspace .sidebar-profile-editor {
-  margin: 0;
-  padding: 0.25rem 0;
+  margin: var(--space-4) 0 0;
+  padding: 0 var(--space-1) var(--space-2);
   border: 0;
   border-radius: 0;
   background: transparent;
-  gap: 0.875rem;
+  gap: var(--space-3);
 }
 .react-workspace .sidebar-profile-editor__heading {
-  padding-bottom: 0.625rem;
-  border-color: var(--surface-rule);
+  padding: 0;
+  border: 0;
 }
 .react-workspace .sidebar-profile-editor__heading h2 {
   margin: 0;
   font-size: var(--font-emphasis);
   font-weight: 600;
 }
-.sidebar-profile-form > fieldset {
+.sidebar-profile-fields,
+.sidebar-profile-group {
   display: grid;
-  gap: 0.75rem;
   min-width: 0;
   padding: 0;
   margin: 0;
   border: 0;
 }
+.sidebar-profile-fields {
+  gap: var(--space-4);
+}
+.sidebar-profile-group {
+  gap: var(--space-2);
+}
+.sidebar-profile-group > legend {
+  width: 100%;
+  margin-bottom: var(--space-2);
+  padding: 0;
+  font-size: var(--font-body);
+  font-weight: 600;
+  line-height: var(--leading-label);
+}
+.sidebar-profile-group-title {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: var(--space-2);
+}
+.sidebar-profile-group-title small {
+  color: var(--muted-ink);
+  font-size: var(--font-small);
+  font-weight: 500;
+}
 .react-workspace .sidebar-profile-field > span {
   font-size: var(--font-small);
   font-weight: 500;
 }
+.react-workspace .sidebar-profile-field select {
+  inline-size: 100%;
+}
 .react-workspace .sidebar-profile-field :is(input, textarea) {
-  min-height: 2.5rem;
-  padding: 0.5rem 0.625rem;
+  min-width: 0;
+  width: 100%;
+  min-height: var(--field-height);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--rule);
+  border-radius: var(--control-radius);
+  color: var(--ink);
   background: var(--paper);
   font-size: var(--font-body);
-  line-height: 1.4;
+  line-height: var(--leading-label);
+}
+.react-workspace .sidebar-profile-field :is(input, textarea):hover:enabled {
+  border-color: var(--rule-strong);
+}
+.react-workspace .sidebar-profile-field :is(input, textarea):focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+.react-workspace .sidebar-profile-field :is(input, textarea):disabled {
+  color: var(--muted-ink);
+  background: var(--rail-surface);
 }
 .react-workspace .sidebar-profile-field textarea {
   min-height: 3.5rem;
@@ -942,12 +909,13 @@
 .react-workspace .sidebar-profile-form .form-actions {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
-  gap: 0.5rem;
-  padding-top: 0.75rem;
+  gap: var(--space-2);
+  margin: 0;
+  padding: var(--space-3) 0 0;
   border-color: var(--surface-rule);
 }
 .react-workspace .sidebar-profile-form .form-actions button {
-  min-height: 2.5rem;
+  min-height: var(--field-height);
   padding: 0.375rem 0.625rem;
   font-size: var(--font-small);
 }
@@ -956,10 +924,10 @@
   background: transparent;
   border-color: var(--rule);
 }
-.react-workspace .sidebar-profile-form .button--secondary:hover {
+.react-workspace .sidebar-profile-form .button--secondary:hover:enabled {
   background: var(--control-fill);
 }
-.react-workspace .sidebar-profile-form button:disabled {
+.react-workspace .sidebar-profile-fields:disabled .form-actions button {
   opacity: 0.6;
   cursor: wait;
 }
@@ -1081,6 +1049,91 @@
 }
 .auth-card .submit-button:disabled { opacity: 0.65; cursor: wait; }
 .auth-card :is(button, a):focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+
+/* Move the full workspace as one group so its cabinets do not reflow individually. */
+.react-workspace {
+  --motion-panel: 280ms cubic-bezier(0.22, 0.61, 0.36, 1);
+}
+.react-workspace .sidebar {
+  opacity: 0;
+  transition:
+    transform var(--motion-panel),
+    opacity var(--motion-panel),
+    visibility 0s linear 280ms;
+  will-change: transform;
+}
+.sidebar-open .react-workspace .sidebar {
+  opacity: 1;
+  transition:
+    transform var(--motion-panel),
+    opacity var(--motion-panel),
+    visibility 0s;
+}
+.react-workspace .menu-toggle {
+  visibility: visible;
+  transition: opacity 140ms ease 80ms, visibility 0s;
+}
+.sidebar-open .react-workspace .menu-toggle {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition: opacity 140ms ease, visibility 0s linear 140ms;
+}
+.react-workspace .records-header .page-breadcrumb {
+  transition: padding-left var(--motion-panel);
+}
+.sidebar-open .react-workspace .records-header .page-breadcrumb {
+  padding-left: 0;
+}
+.react-workspace .records-content {
+  zoom: 1;
+}
+.react-workspace .react-backdrop {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition:
+    opacity var(--motion-panel),
+    visibility 0s linear 280ms;
+}
+.react-workspace .react-backdrop.is-visible {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+  transition:
+    opacity var(--motion-panel),
+    visibility 0s;
+}
+@media screen and (min-width: 64.01rem) {
+  .react-workspace {
+    display: block;
+    transition: none;
+  }
+  .sidebar-open .react-workspace {
+    --workspace-content-scale: var(--dashboard-scale, 1);
+  }
+  .react-workspace .main-content {
+    display: flow-root;
+    overflow: clip;
+  }
+  .react-workspace .records-content {
+    transform-origin: top left;
+    transition: transform var(--motion-panel), margin-block-end var(--motion-panel);
+  }
+  .sidebar-open .react-workspace .records-content {
+    transform: translateX(var(--dashboard-shift, 0px)) scale(var(--dashboard-scale, 1));
+    margin-block-end: calc(-1 * var(--dashboard-height-reduction, 0px));
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .react-workspace .sidebar,
+  .react-workspace .records-content,
+  .react-workspace .menu-toggle,
+  .react-workspace .records-header .page-breadcrumb,
+  .react-workspace .react-backdrop {
+    transition: none !important;
+  }
+}
 @media (max-height: 40rem) {
   .auth-card .login-content { padding-block: 1rem; }
   .auth-card .login-form fieldset { gap: 0.625rem; }

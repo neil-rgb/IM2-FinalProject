@@ -26,7 +26,7 @@ if (!is_post_request()) {
     <?php foreach ($entry['css'] ?? [] as $css): ?>
         <link rel="stylesheet" href="<?= e($baseUrl . 'assets/build/' . $css) ?>">
     <?php endforeach; ?>
-    <link rel="stylesheet" href="<?= e($baseUrl) ?>assets/css/ui-system.css">
+    <link rel="stylesheet" href="<?= e($baseUrl) ?>assets/css/ui-system.css?v=<?= (int) filemtime(BASE_PATH . '/assets/css/ui-system.css') ?>">
 </head>
 <body>
     <div id="btrack-app" data-base="<?= e($baseUrl) ?>" aria-label="B-TRACK workspace"></div>

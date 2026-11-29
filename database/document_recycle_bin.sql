@@ -1,4 +1,4 @@
--- Add the Recycle Bin to an existing B-TRACK database.
+-- Add the legacy removal markers table to an older B-TRACK database.
 USE btrack;
 
 CREATE TABLE IF NOT EXISTS Document_Recycle_Bin (
