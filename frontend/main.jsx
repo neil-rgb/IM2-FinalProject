@@ -19,6 +19,9 @@ import {
 } from "@tanstack/react-query";
 import "./react.css";
 import albayLocations from "../includes/albay-locations.json";
+import sorsogonLocations from "../includes/sorsogon-locations.json";
+
+const barangayProvinces = [albayLocations, sorsogonLocations];
 
 const base = document.getElementById("btrack-app").dataset.base;
 const url = (path) => base + path;
@@ -733,7 +736,12 @@ function Profile({ data, notify, onClose }) {
   const save = useSave(data, notify);
   const [cityCode, setCityCode] = useState(data.profile?.city_code || "");
   const [barangayCode, setBarangayCode] = useState(data.profile?.barangay_code || "");
-  const locality = albayLocations.localities[cityCode];
+  const [province, setProvince] = useState(() =>
+    barangayProvinces.find(place => place.localities[cityCode])?.province || albayLocations.province
+  );
+  const provinceLocations = barangayProvinces.find(place => place.province === province).localities;
+  const locality = provinceLocations[cityCode];
+  const [officeAddress, setOfficeAddress] = useState(data.profile?.office_address || "");
   const cityField = useRef(null);
 
   useEffect(() => {
@@ -761,11 +769,17 @@ function Profile({ data, notify, onClose }) {
         <ErrorMessage error={save.error} />
         <fieldset className="sidebar-profile-fields" disabled={save.isPending}>
           <fieldset className="sidebar-profile-group">
-            <legend>
-              <span className="sidebar-profile-group-title">
-                Location <small><span className="sr-only">Province: </span>{albayLocations.province}</small>
-              </span>
-            </legend>
+            <legend>Location</legend>
+            <label className="sidebar-profile-field">
+              <span>Province <b aria-hidden="true">*</b></span>
+              <select value={province} required onChange={(event) => {
+                setProvince(event.target.value);
+                setCityCode("");
+                setBarangayCode("");
+              }}>
+                {barangayProvinces.map(place => <option key={place.province}>{place.province}</option>)}
+              </select>
+            </label>
             <label className="sidebar-profile-field">
               <span>City or municipality <b aria-hidden="true">*</b></span>
               <select ref={cityField} name="city_code" value={cityCode} required onChange={(event) => {
@@ -775,7 +789,7 @@ function Profile({ data, notify, onClose }) {
                 <option value="">Choose a city or municipality</option>
                 {[["city", "Cities"], ["municipality", "Municipalities"]].map(([kind, label]) => (
                   <optgroup key={kind} label={label}>
-                    {Object.entries(albayLocations.localities)
+                    {Object.entries(provinceLocations)
                       .filter(([, place]) => place.kind === kind)
                       .map(([code, place]) => <option key={code} value={code}>{place.name}</option>)}
                   </optgroup>
@@ -785,7 +799,15 @@ function Profile({ data, notify, onClose }) {
             {locality && (
               <label className="sidebar-profile-field">
                 <span>Barangay <b aria-hidden="true">*</b></span>
-                <select name="barangay_code" value={barangayCode} required onChange={(event) => setBarangayCode(event.target.value)}>
+                <select name="barangay_code" value={barangayCode} required onChange={(event) => {
+                  const code = event.target.value;
+                  setBarangayCode(code);
+                  const name = locality.barangays[code];
+                  if (name) {
+                    const barangay = name.replace(/^(?:barangay|bgy\.?)\s+/i, "");
+                    setOfficeAddress(`Barangay ${barangay}, ${locality.name}, ${province}, Philippines`);
+                  }
+                }}>
                   <option value="">Choose a barangay</option>
                   {Object.entries(locality.barangays).map(([code, name]) => (
                     <option key={code} value={code}>{name}</option>
@@ -798,11 +820,7 @@ function Profile({ data, notify, onClose }) {
             <legend>Office details</legend>
             <label className="sidebar-profile-field">
               <span>Office address <b aria-hidden="true">*</b></span>
-              <textarea name="office_address" defaultValue={data.profile?.office_address || ""} placeholder="Street, purok, or landmark" maxLength={255} rows={2} required />
-            </label>
-            <label className="sidebar-profile-field">
-              <span>Contact number <b aria-hidden="true">*</b></span>
-              <input name="contact_number" type="tel" autoComplete="tel" defaultValue={data.profile?.contact_number || ""} maxLength={40} required />
+              <textarea name="office_address" value={officeAddress} onChange={event => setOfficeAddress(event.target.value)} placeholder="Street, purok, or landmark" maxLength={255} rows={2} required />
             </label>
           </fieldset>
           <div className="form-actions">

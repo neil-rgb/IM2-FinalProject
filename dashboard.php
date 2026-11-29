@@ -10,11 +10,10 @@ $profileValues = [
     'barangay_name' => '',
     'location' => '',
     'office_address' => '',
-    'contact_number' => '',
 ];
 $barangayName = 'BARANGAY SAN ROQUE';
 try {
-    $savedProfile = db()->query('SELECT barangay_name, location, office_address, contact_number FROM Barangay_Profile WHERE profile_id = 1')->fetch();
+    $savedProfile = db()->query('SELECT barangay_name, location, office_address FROM Barangay_Profile WHERE profile_id = 1')->fetch();
     if (is_array($savedProfile)) {
         foreach (array_keys($profileValues) as $field) {
             $profileValues[$field] = (string) ($savedProfile[$field] ?? '');
@@ -27,7 +26,7 @@ try {
     error_log('B-TRACK barangay profile load error: ' . $exception->getMessage());
 }
 $profileErrors = [];
-$albayLocations = albay_locations();
+$localities = barangay_localities();
 $profileSelection = barangay_profile_selection($profileValues);
 $profileEditorOpen = isset($_GET['profile']);
 $formErrors = [];
@@ -45,51 +44,44 @@ $profileSavedNotice = $profileEditorOpen && ($addNotice['title'] ?? '') === 'Bar
 
 if (is_post_request() && post_value('_action') === 'save_barangay_profile') {
     $profileEditorOpen = true;
-    foreach (['office_address', 'contact_number'] as $field) {
-        $profileValues[$field] = post_value($field);
-    }
+    $profileValues['office_address'] = post_value('office_address');
     $profileSelection = [
         'city_code' => post_value('city_code'),
         'barangay_code' => post_value('barangay_code'),
     ];
-    $locality = $albayLocations['localities'][$profileSelection['city_code']] ?? null;
+    $locality = $localities[$profileSelection['city_code']] ?? null;
     $barangay = $locality['barangays'][$profileSelection['barangay_code']] ?? null;
 
     if (!verify_csrf_token(post_value('_token'))) {
         $profileErrors['_form'] = 'Your form session expired. Refresh the page and try again.';
     }
     if ($locality === null) {
-        $profileErrors['city_code'] = 'Choose a city or municipality in Albay.';
+        $profileErrors['city_code'] = 'Choose a city or municipality.';
     } elseif ($barangay === null) {
         $profileErrors['barangay_code'] = 'Choose a barangay in ' . $locality['name'] . '.';
     } else {
         $profileValues['barangay_name'] = barangay_profile_name($barangay);
-        $profileValues['location'] = $locality['name'] . ', ' . $albayLocations['province'] . ', Philippines';
+        $profileValues['location'] = $locality['name'] . ', ' . $locality['province'] . ', Philippines';
     }
     if ($profileValues['office_address'] === '' || mb_strlen($profileValues['office_address']) > 255) {
         $profileErrors['office_address'] = 'Enter an office address of 1 to 255 characters.';
-    }
-    if ($profileValues['contact_number'] === '' || mb_strlen($profileValues['contact_number']) > 40 || preg_match('/^[0-9+().\-\s]+$/', $profileValues['contact_number']) !== 1) {
-        $profileErrors['contact_number'] = 'Enter a valid contact number (up to 40 characters).';
     }
 
     if ($profileErrors === []) {
         try {
             $statement = db()->prepare(
-                'INSERT INTO Barangay_Profile (profile_id, barangay_name, location, office_address, contact_number, updated_by)
-                 VALUES (1, ?, ?, ?, ?, ?)
+                "INSERT INTO Barangay_Profile (profile_id, barangay_name, location, office_address, contact_number, updated_by)
+                 VALUES (1, ?, ?, ?, '', ?)
                  ON DUPLICATE KEY UPDATE
                     barangay_name = VALUES(barangay_name),
                     location = VALUES(location),
                     office_address = VALUES(office_address),
-                    contact_number = VALUES(contact_number),
-                    updated_by = VALUES(updated_by)'
+                    updated_by = VALUES(updated_by)"
             );
             $statement->execute([
                 $profileValues['barangay_name'],
                 $profileValues['location'],
                 $profileValues['office_address'],
-                $profileValues['contact_number'],
                 (int) ($activeUser['id'] ?? 0),
             ]);
             flash('success', 'Barangay profile saved', 'The barangay details have been updated.');
@@ -403,7 +395,7 @@ $breadcrumbItems = [['Overview']];
                         <div class="sidebar-profile-error" role="alert" tabindex="-1">
                             <strong>Check these details</strong>
                             <?php if (isset($profileErrors['_form'])): ?><span><?= e($profileErrors['_form']) ?></span><?php endif; ?>
-                            <?php foreach (['city_code' => 'City or municipality', 'barangay_code' => 'Barangay', 'office_address' => 'Office address', 'contact_number' => 'Contact number'] as $field => $label): ?>
+                            <?php foreach (['city_code' => 'City or municipality', 'barangay_code' => 'Barangay', 'office_address' => 'Office address'] as $field => $label): ?>
                                 <?php if (isset($profileErrors[$field])): ?><a href="#profile-<?= e($field) ?>"><?= e($label) ?>: <?= e($profileErrors[$field]) ?></a><?php endif; ?>
                             <?php endforeach; ?>
                         </div>
@@ -413,16 +405,15 @@ $breadcrumbItems = [['Overview']];
                         <?= csrf_field() ?>
                         <input type="hidden" name="_action" value="save_barangay_profile">
 
-                        <p class="sidebar-profile-province">Province <strong><?= e($albayLocations['province']) ?></strong></p>
                         <label class="sidebar-profile-field" for="profile-city_code">
                             <span>City or municipality <b>*</b></span>
                             <select id="profile-city_code" name="city_code" required aria-invalid="<?= isset($profileErrors['city_code']) ? 'true' : 'false' ?>">
                                 <option value="">Choose a city or municipality</option>
-                                <?php foreach (['city' => 'Cities', 'municipality' => 'Municipalities'] as $kind => $label): ?>
-                                    <optgroup label="<?= e($label) ?>">
-                                        <?php foreach ($albayLocations['localities'] as $code => $place): ?>
-                                            <?php if ($place['kind'] !== $kind) continue; ?>
-                                            <option value="<?= e($code) ?>" data-barangay-options="<?= e(json_encode($place['barangays'], JSON_THROW_ON_ERROR)) ?>"<?= $profileSelection['city_code'] === $code ? ' selected' : '' ?>><?= e($place['name']) ?></option>
+                                <?php foreach (['Albay', 'Sorsogon'] as $province): ?>
+                                    <optgroup label="<?= e($province) ?>">
+                                        <?php foreach ($localities as $code => $place): ?>
+                                            <?php if ($place['province'] !== $province) continue; ?>
+                                            <option value="<?= e($code) ?>" data-province="<?= e($place['province']) ?>" data-barangay-options="<?= e(json_encode($place['barangays'], JSON_THROW_ON_ERROR)) ?>"<?= $profileSelection['city_code'] === $code ? ' selected' : '' ?>><?= e($place['name']) ?></option>
                                         <?php endforeach; ?>
                                     </optgroup>
                                 <?php endforeach; ?>
@@ -430,7 +421,7 @@ $breadcrumbItems = [['Overview']];
                             <?php if (isset($profileErrors['city_code'])): ?><small><?= e($profileErrors['city_code']) ?></small><?php endif; ?>
                         </label>
 
-                        <?php $profileBarangays = $albayLocations['localities'][$profileSelection['city_code']]['barangays'] ?? []; ?>
+                        <?php $profileBarangays = $localities[$profileSelection['city_code']]['barangays'] ?? []; ?>
                         <label class="sidebar-profile-field" for="profile-barangay_code"<?= $profileBarangays ? '' : ' hidden' ?>>
                             <span>Barangay <b>*</b></span>
                             <select id="profile-barangay_code" name="barangay_code" required<?= $profileBarangays ? '' : ' disabled' ?> aria-invalid="<?= isset($profileErrors['barangay_code']) ? 'true' : 'false' ?>">
@@ -446,12 +437,6 @@ $breadcrumbItems = [['Overview']];
                             <span>Office address <b>*</b></span>
                             <textarea id="profile-office_address" name="office_address" rows="2" maxlength="255" placeholder="Street, purok, or landmark" required aria-invalid="<?= isset($profileErrors['office_address']) ? 'true' : 'false' ?>"><?= e($profileValues['office_address']) ?></textarea>
                             <?php if (isset($profileErrors['office_address'])): ?><small><?= e($profileErrors['office_address']) ?></small><?php endif; ?>
-                        </label>
-
-                        <label class="sidebar-profile-field" for="profile-contact_number">
-                            <span>Contact number <b>*</b></span>
-                            <input id="profile-contact_number" name="contact_number" type="tel" maxlength="40" autocomplete="tel" required value="<?= e($profileValues['contact_number']) ?>" aria-invalid="<?= isset($profileErrors['contact_number']) ? 'true' : 'false' ?>">
-                            <?php if (isset($profileErrors['contact_number'])): ?><small><?= e($profileErrors['contact_number']) ?></small><?php endif; ?>
                         </label>
 
                         <button class="sidebar-profile-save" type="submit">Save barangay info <span aria-hidden="true">-&gt;</span></button>
@@ -665,6 +650,6 @@ $breadcrumbItems = [['Overview']];
             </div>
         </main>
     </div>
-    <script src="assets/js/app.js" defer></script>
+    <script src="assets/js/app.js?v=<?= (int) filemtime(BASE_PATH . '/assets/js/app.js') ?>" defer></script>
 </body>
 </html>

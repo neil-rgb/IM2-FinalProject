@@ -103,7 +103,14 @@
         const profileBack = sidebar?.querySelector('[data-profile-back]');
         const profileCity = profileEditor?.querySelector('[name="city_code"]');
         const profileBarangay = profileEditor?.querySelector('[name="barangay_code"]');
+        const profileAddress = profileEditor?.querySelector('[name="office_address"]');
         if (profileCity && profileBarangay) {
+            profileBarangay.addEventListener('change', () => {
+                if (!profileAddress || !profileBarangay.value) return;
+                const city = profileCity.selectedOptions[0];
+                const name = profileBarangay.selectedOptions[0].textContent.replace(/^(?:barangay|bgy\.?)\s+/i, '');
+                profileAddress.value = `Barangay ${name}, ${city.textContent}, ${city.dataset.province}, Philippines`;
+            });
             profileCity.addEventListener('change', () => {
                 const options = profileCity.selectedOptions[0]?.dataset.barangayOptions;
                 const barangays = options ? Object.entries(JSON.parse(options)) : [];

@@ -1,16 +1,26 @@
 <?php
 declare(strict_types=1);
 
-function albay_locations(): array
+function barangay_localities(): array
 {
     static $locations;
 
-    return $locations ??= json_decode(
-        file_get_contents(__DIR__ . '/albay-locations.json'),
-        true,
-        512,
-        JSON_THROW_ON_ERROR
-    );
+    if ($locations === null) {
+        $locations = [];
+        foreach (['albay', 'sorsogon'] as $province) {
+            $dataset = json_decode(
+                file_get_contents(__DIR__ . '/' . $province . '-locations.json'),
+                true,
+                512,
+                JSON_THROW_ON_ERROR
+            );
+            foreach ($dataset['localities'] as $code => $locality) {
+                $locations[$code] = $locality + ['province' => $dataset['province']];
+            }
+        }
+    }
+
+    return $locations;
 }
 
 /** Match names saved by the older free text form to the current selectors. */
@@ -26,22 +36,20 @@ function barangay_profile_selection(array $profile): array
 
     $cityCode = '';
     $barangayCode = '';
-    $locations = albay_locations();
-    if (!isset($parts[1]) || strcasecmp($parts[1], $locations['province']) === 0) {
-        foreach ($locations['localities'] as $localityCode => $locality) {
-            if ($normalizeCity($locality['name']) !== $savedCity) {
-                continue;
-            }
-
-            $cityCode = $localityCode;
-            foreach ($locality['barangays'] as $code => $name) {
-                if ($normalizeBarangay($name) === $savedBarangay) {
-                    $barangayCode = $code;
-                    break;
-                }
-            }
-            break;
+    foreach (barangay_localities() as $localityCode => $locality) {
+        if ($normalizeCity($locality['name']) !== $savedCity ||
+            (isset($parts[1]) && strcasecmp($parts[1], $locality['province']) !== 0)) {
+            continue;
         }
+
+        $cityCode = $localityCode;
+        foreach ($locality['barangays'] as $code => $name) {
+            if ($normalizeBarangay($name) === $savedBarangay) {
+                $barangayCode = $code;
+                break;
+            }
+        }
+        break;
     }
 
     return ['city_code' => $cityCode, 'barangay_code' => $barangayCode];

@@ -50,7 +50,7 @@ try {
         echo json_encode(['document' => $document, 'history' => $history->fetchAll()]);
         exit;
     }
-    $profile = $db->query('SELECT barangay_name,location,office_address,contact_number FROM Barangay_Profile WHERE profile_id=1')->fetch();
+    $profile = $db->query('SELECT barangay_name,location,office_address FROM Barangay_Profile WHERE profile_id=1')->fetch();
     echo json_encode([
         'user' => current_user(), 'csrf' => csrf_token(), 'today' => date('Y-m-d'),
         'documents' => fetch_documents(),

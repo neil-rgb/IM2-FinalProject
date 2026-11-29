@@ -11,7 +11,7 @@ html {
 body {
     margin: 0;
     color: var(--ink);
-    background: var(--rail-surface);
+    background: var(--paper);
     font-family: var(--typeface);
     font-size: var(--font-body);
     line-height: 1.5;
@@ -27,41 +27,54 @@ button {
 }
 
 .login-shell {
+    --auth-section-gap: var(--space-4);
+    --auth-field-gap: var(--space-3);
+    --field-height: var(--button-height);
     min-height: 100dvh;
     display: grid;
     align-content: safe center;
     justify-items: center;
-    gap: 0.65rem;
-    padding: 0.75rem;
+    gap: var(--space-3);
+    padding: clamp(0.75rem, 5vw, 4rem);
+    background:
+        radial-gradient(ellipse at 88% 8%, var(--lane-surface), transparent 55%),
+        radial-gradient(ellipse at 12% 92%, var(--control-fill), transparent 56%),
+        var(--paper);
 }
 
-.login-card {
-    width: min(29.1rem, 100%);
-    border: 1px solid var(--surface-rule);
-    border-radius: var(--panel-radius);
-    background: var(--paper);
+.login-shell .login-card {
+    width: min(100%, 70rem);
+    min-height: min(37.5rem, 79svh);
+    display: grid;
+    align-content: center;
+    justify-items: center;
+    gap: var(--auth-section-gap);
+    padding: clamp(1.25rem, 3.6vh, 2.75rem) clamp(1rem, 4vw, 2.5rem);
+    border: 0;
+    background: transparent;
 }
 
-.system-header {
-    padding: 0.85rem 1.25rem;
-    border-bottom: 1px solid var(--surface-rule);
+.login-shell .login-card .system-header {
+    padding: 0;
 }
 
 .brand-lockup {
     display: flex;
+    flex-direction: column;
     align-items: center;
-    gap: 0.65rem;
+    gap: var(--space-2);
+    text-align: center;
 }
 
 .brand-mark {
-    width: 2rem;
-    height: 2rem;
+    width: 2.75rem;
+    height: 2.75rem;
     display: grid;
     place-items: center;
     flex: 0 0 auto;
     color: var(--paper);
-    border-radius: 0.35rem;
-    background: var(--accent-blue);
+    border-radius: 0.75rem;
+    background: var(--accent);
     font-size: var(--font-small);
     font-weight: 600;
     letter-spacing: 0.02em;
@@ -85,12 +98,26 @@ button {
     font-size: var(--font-small);
 }
 
-.login-content {
-    padding: 1.125rem 1.25rem 1.25rem;
+.login-shell .login-card .login-content {
+    width: min(100%, 22rem);
+    padding: 0;
 }
 
-.intro {
-    margin: 0 0 1rem;
+.login-shell .login-card .intro {
+    margin: 0 0 var(--auth-section-gap);
+    text-align: center;
+}
+
+.login-shell .login-card input:not([aria-invalid="true"]) {
+    background: var(--paper);
+}
+
+.login-shell .login-card input:not([aria-invalid="true"], :focus-visible) {
+    border-color: transparent;
+}
+
+.login-shell .login-card .auth-submitted input:invalid {
+    border-color: var(--error);
 }
 
 h1 {
@@ -132,14 +159,21 @@ h1 {
     font-size: var(--font-small);
 }
 
-.login-form {
+.login-shell .login-form,
+.login-shell .login-card .login-form fieldset {
     display: grid;
-    gap: 0.7rem;
+    gap: var(--auth-field-gap);
 }
 
-.field-group {
+.field-group,
+.login-shell .login-card .login-form .field {
     display: grid;
-    gap: 0.25rem;
+    gap: var(--space-1);
+}
+
+.login-shell .login-card :is(.field, .field-group) input,
+.login-shell .login-card .login-form .submit-button {
+    min-height: var(--button-height);
 }
 
 .field-heading label {
@@ -230,6 +264,10 @@ h1 {
     font-size: var(--font-small);
 }
 
+.login-shell .login-card .react-auth-link {
+    margin: 0;
+}
+
 .account-option a {
     color: var(--ink);
     font-weight: 600;
@@ -275,18 +313,15 @@ h1 {
 }
 
 @media (max-height: 38rem) {
-    .system-header,
-    .login-content {
-        padding-block: 0.75rem;
+    .login-shell {
+        --auth-section-gap: var(--space-3);
+        --auth-field-gap: var(--space-2);
     }
+}
 
-    .intro {
-        margin-bottom: 0.65rem;
-    }
-
-    .login-form {
-        gap: 0.5rem;
-    }
+@media (max-width: 35rem) {
+    .login-shell { padding: var(--space-3); }
+    .login-shell .login-card { min-height: min(36rem, calc(100svh - 1.5rem)); }
 }
 
 @media (prefers-reduced-motion: reduce) {

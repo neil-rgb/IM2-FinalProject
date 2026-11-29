@@ -2029,6 +2029,12 @@ body.modal-open {
     padding: 0.5rem 0.75rem;
     font-size: var(--font-body);
 }
+.document-record-page .record-detail-heading__actions > :is(.button--secondary, .record-detail-edit) {
+    box-sizing: border-box;
+    flex: none;
+    inline-size: min(9rem, 100%);
+    justify-content: center;
+}
 .document-record-page .record-detail-group dl {
     gap: 0.75rem;
 }

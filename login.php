@@ -80,7 +80,7 @@ $notice = pull_flash() ?? ($notices[$noticeKey] ?? null);
     <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400..700&amp;display=swap" rel="stylesheet">
     <link rel="stylesheet" href="assets/css/theme.css?v=<?= (int) filemtime(BASE_PATH . '/assets/css/theme.css') ?>">
     <script src="assets/js/page-transition.js" defer blocking="render"></script>
-    <link rel="stylesheet" href="assets/css/style.css">
+    <link rel="stylesheet" href="assets/css/style.css?v=<?= (int) filemtime(BASE_PATH . '/assets/css/style.css') ?>">
     <link rel="stylesheet" href="assets/css/ui-system.css?v=<?= (int) filemtime(BASE_PATH . '/assets/css/ui-system.css') ?>">
 </head>
 <body>
