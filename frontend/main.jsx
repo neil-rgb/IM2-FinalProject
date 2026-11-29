@@ -41,12 +41,13 @@ async function request(path, options = {}) {
     credentials: "same-origin",
     ...options,
   });
-  if (response.status === 401 || response.status === 403) {
-    if (response.status === 401)
-      window.location.assign(url("login.php?notice=unauthorized"));
-    throw new Error("Your session or account could not be verified.");
-  }
   const result = await response.json();
+  if (response.status === 401) {
+    window.location.assign(url("login.php?notice=unauthorized"));
+    throw new Error(result.message || "Sign in again to continue.");
+  }
+  if (response.status === 403)
+    throw new Error(result.message || "This account is inactive.");
   if (!response.ok)
     throw new Error(result.message || "The request could not be completed.");
   return result;

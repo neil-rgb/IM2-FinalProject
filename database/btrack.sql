@@ -4,6 +4,8 @@
 -- ID ranges: Committees 201+ | Users 301+ | Document_Types 401+
 --            Storage_Locations 501+ | Documents 1001+ | History 5001+
 -- =====================================================================
+SET FOREIGN_KEY_CHECKS = 0;
+
 DROP DATABASE IF EXISTS btrack;
 CREATE DATABASE btrack;
 USE btrack;
@@ -562,3 +564,5 @@ ORDER BY h.document_id, h.history_id;
 -- DELETE FROM Users WHERE user_id = 301;                           -- user has records
 -- UPDATE Processing_History SET remarks = 'x' WHERE history_id = 5001;  -- history is locked
 -- DELETE FROM Processing_History WHERE history_id = 5001;               -- history is locked
+
+SET FOREIGN_KEY_CHECKS = 1;

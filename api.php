@@ -16,9 +16,15 @@ try {
     $db = db();
     $active = $db->prepare('SELECT status FROM Users WHERE user_id = ?');
     $active->execute([current_user()['id']]);
-    if ($active->fetchColumn() !== 'Active') {
+    $accountStatus = $active->fetchColumn();
+    if ($accountStatus === false) {
+        http_response_code(401);
+        echo json_encode(['message' => 'Your sign-in session is out of date. Sign in again.']);
+        exit;
+    }
+    if ($accountStatus !== 'Active') {
         http_response_code(403);
-        echo json_encode(['message' => 'Your account is inactive.']);
+        echo json_encode(['message' => 'This account is inactive. Contact the system administrator.']);
         exit;
     }
     if (query_value('record') !== '') {
