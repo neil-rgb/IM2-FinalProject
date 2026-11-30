@@ -1,10 +1,3 @@
-/*M!999999\- enable the sandbox mode */ 
--- MariaDB dump 10.19  Distrib 10.11.19-MariaDB, for Win64 (AMD64)
---
--- Host: 127.0.0.1    Database: btrack
--- ------------------------------------------------------
--- Server version	10.11.19-MariaDB
-
 /*!40101 SET @OLD_CHARACTER_SET_CLIENT=@@CHARACTER_SET_CLIENT */;
 /*!40101 SET @OLD_CHARACTER_SET_RESULTS=@@CHARACTER_SET_RESULTS */;
 /*!40101 SET @OLD_COLLATION_CONNECTION=@@COLLATION_CONNECTION */;
@@ -15,11 +8,6 @@
 /*!40014 SET @OLD_FOREIGN_KEY_CHECKS=@@FOREIGN_KEY_CHECKS, FOREIGN_KEY_CHECKS=0 */;
 /*!40101 SET @OLD_SQL_MODE=@@SQL_MODE, SQL_MODE='NO_AUTO_VALUE_ON_ZERO' */;
 /*!40111 SET @OLD_SQL_NOTES=@@SQL_NOTES, SQL_NOTES=0 */;
-
---
--- Table structure for table `barangay_profile`
---
-
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
 /*!40101 SET character_set_client = utf8mb4 */;
 CREATE TABLE `barangay_profile` (
@@ -36,22 +24,8 @@ CREATE TABLE `barangay_profile` (
   CONSTRAINT `chk_single_barangay_profile` CHECK (`profile_id` = 1)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
-
---
--- Dumping data for table `barangay_profile`
---
-
-LOCK TABLES `barangay_profile` WRITE;
-/*!40000 ALTER TABLE `barangay_profile` DISABLE KEYS */;
 INSERT INTO `barangay_profile` VALUES
 (1,'BARANGAY RIZAL','Casiguran, Sorsogon, Philippines','Barangay Rizal, Casiguran, Sorsogon, Philippines','91092019820820',305,'2026-11-29 18:48:39');
-/*!40000 ALTER TABLE `barangay_profile` ENABLE KEYS */;
-UNLOCK TABLES;
-
---
--- Table structure for table `committees`
---
-
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
 /*!40101 SET character_set_client = utf8mb4 */;
 CREATE TABLE `committees` (
@@ -61,25 +35,11 @@ CREATE TABLE `committees` (
   UNIQUE KEY `committee_name` (`committee_name`)
 ) ENGINE=InnoDB AUTO_INCREMENT=205 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
-
---
--- Dumping data for table `committees`
---
-
-LOCK TABLES `committees` WRITE;
-/*!40000 ALTER TABLE `committees` DISABLE KEYS */;
 INSERT INTO `committees` VALUES
 (201,'Finance'),
 (203,'Health and Sanitation'),
 (204,'Infrastructure'),
 (202,'Peace and Order');
-/*!40000 ALTER TABLE `committees` ENABLE KEYS */;
-UNLOCK TABLES;
-
---
--- Table structure for table `document_types`
---
-
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
 /*!40101 SET character_set_client = utf8mb4 */;
 CREATE TABLE `document_types` (
@@ -90,26 +50,12 @@ CREATE TABLE `document_types` (
   UNIQUE KEY `type_name` (`type_name`)
 ) ENGINE=InnoDB AUTO_INCREMENT=406 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
-
---
--- Dumping data for table `document_types`
---
-
-LOCK TABLES `document_types` WRITE;
-/*!40000 ALTER TABLE `document_types` DISABLE KEYS */;
 INSERT INTO `document_types` VALUES
 (401,'Finance',1),
 (402,'Resolutions',0),
 (403,'Requests & Endorsements',0),
 (404,'Notices & Communications',0),
 (405,'Administrative Records',0);
-/*!40000 ALTER TABLE `document_types` ENABLE KEYS */;
-UNLOCK TABLES;
-
---
--- Table structure for table `documents`
---
-
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
 /*!40101 SET character_set_client = utf8mb4 */;
 CREATE TABLE `documents` (
@@ -141,13 +87,6 @@ CREATE TABLE `documents` (
   CONSTRAINT `chk_tracking` CHECK (`tracking_number` regexp '^DOC-[0-9]{4}-[0-9]{3}$')
 ) ENGINE=InnoDB AUTO_INCREMENT=1034 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
-
---
--- Dumping data for table `documents`
---
-
-LOCK TABLES `documents` WRITE;
-/*!40000 ALTER TABLE `documents` DISABLE KEYS */;
 INSERT INTO `documents` VALUES
 (1003,'DOC-2026-003','Notice of Barangay Assembly',404,202,'Outgoing','All Residents','2026-11-05','Completed',516,301,'2026-11-25 12:54:29'),
 (1004,'DOC-2026-004','October 2026 Collections Report',401,201,'Outgoing','Municipal Treasurer','2026-11-05','In Process',507,302,'2026-11-25 12:54:29'),
@@ -176,8 +115,6 @@ INSERT INTO `documents` VALUES
 (1029,'DOC-2026-029','Barangay GAD Accomplishment Report - Third Quarter 2026',405,NULL,'Outgoing','Municipal GAD Focal Point System','2026-11-25','Pending',521,301,'2026-11-28 16:33:49'),
 (1030,'DOC-2026-030','Barangay Solid Waste Management Accomplishment Report - October 2026',405,203,'Outgoing','Municipal Environment and Natural Resources Office','2026-11-25','Pending',520,301,'2026-11-28 16:33:49'),
 (1031,'DOC-2026-031','Request Letter for Repair of Streetlights in Purok 4',403,204,'Incoming','Purok 4 Residents','2026-11-26','Pending',513,301,'2026-11-28 16:33:49');
-/*!40000 ALTER TABLE `documents` ENABLE KEYS */;
-UNLOCK TABLES;
 /*!50003 SET @saved_cs_client      = @@character_set_client */ ;
 /*!50003 SET @saved_cs_results     = @@character_set_results */ ;
 /*!50003 SET @saved_col_connection = @@collation_connection */ ;
@@ -322,11 +259,6 @@ DELIMITER ;
 /*!50003 SET character_set_client  = @saved_cs_client */ ;
 /*!50003 SET character_set_results = @saved_cs_results */ ;
 /*!50003 SET collation_connection  = @saved_col_connection */ ;
-
---
--- Table structure for table `processing_history`
---
-
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
 /*!40101 SET character_set_client = utf8mb4 */;
 CREATE TABLE `processing_history` (
@@ -357,13 +289,6 @@ CREATE TABLE `processing_history` (
   CONSTRAINT `chk_h_action_fields` CHECK (`action_type` = 'Status Change' and `new_status` is not null and `old_location_id` is null and `new_location_id` is null or `action_type` = 'Location Change' and `new_location_id` is not null and `old_status` is null and `new_status` is null or `action_type` = 'Details Change' and `old_status` is null and `new_status` is null and `old_location_id` is null and `new_location_id` is null)
 ) ENGINE=InnoDB AUTO_INCREMENT=5090 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
-
---
--- Dumping data for table `processing_history`
---
-
-LOCK TABLES `processing_history` WRITE;
-/*!40000 ALTER TABLE `processing_history` DISABLE KEYS */;
 INSERT INTO `processing_history` VALUES
 (5005,1003,301,'Status Change',NULL,'Pending',NULL,NULL,'2026-11-25 12:54:29','Document recorded'),
 (5006,1003,301,'Location Change',NULL,NULL,NULL,501,'2026-11-25 12:54:29','Initial storage location'),
@@ -434,8 +359,6 @@ INSERT INTO `processing_history` VALUES
 (5081,1030,301,'Location Change',NULL,NULL,NULL,520,'2026-11-28 16:33:49','Initial storage location'),
 (5082,1031,301,'Status Change',NULL,'Pending',NULL,NULL,'2026-11-28 16:33:49','Document recorded'),
 (5083,1031,301,'Location Change',NULL,NULL,NULL,513,'2026-11-28 16:33:49','Initial storage location');
-/*!40000 ALTER TABLE `processing_history` ENABLE KEYS */;
-UNLOCK TABLES;
 /*!50003 SET @saved_cs_client      = @@character_set_client */ ;
 /*!50003 SET @saved_cs_results     = @@character_set_results */ ;
 /*!50003 SET @saved_col_connection = @@collation_connection */ ;
@@ -478,11 +401,6 @@ DELIMITER ;
 /*!50003 SET character_set_client  = @saved_cs_client */ ;
 /*!50003 SET character_set_results = @saved_cs_results */ ;
 /*!50003 SET collation_connection  = @saved_col_connection */ ;
-
---
--- Table structure for table `storage_locations`
---
-
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
 /*!40101 SET character_set_client = utf8mb4 */;
 CREATE TABLE `storage_locations` (
@@ -494,13 +412,6 @@ CREATE TABLE `storage_locations` (
   UNIQUE KEY `uq_location` (`cabinet`,`drawer`,`folder`)
 ) ENGINE=InnoDB AUTO_INCREMENT=522 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
-
---
--- Dumping data for table `storage_locations`
---
-
-LOCK TABLES `storage_locations` WRITE;
-/*!40000 ALTER TABLE `storage_locations` DISABLE KEYS */;
 INSERT INTO `storage_locations` VALUES
 (507,'Cabinet 01','Drawer 1','Folder 001'),
 (508,'Cabinet 01','Drawer 1','Folder 002'),
@@ -523,13 +434,6 @@ INSERT INTO `storage_locations` VALUES
 (504,'Cabinet B','Drawer 1','Folder 001'),
 (505,'Cabinet B','Drawer 1','Folder 002'),
 (506,'Cabinet B','Drawer 2','Folder 001');
-/*!40000 ALTER TABLE `storage_locations` ENABLE KEYS */;
-UNLOCK TABLES;
-
---
--- Table structure for table `users`
---
-
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
 /*!40101 SET character_set_client = utf8mb4 */;
 CREATE TABLE `users` (
@@ -543,19 +447,10 @@ CREATE TABLE `users` (
   CONSTRAINT `chk_user_status` CHECK (`status` in ('Active','Inactive'))
 ) ENGINE=InnoDB AUTO_INCREMENT=306 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
-
---
--- Dumping data for table `users`
---
-
-LOCK TABLES `users` WRITE;
-/*!40000 ALTER TABLE `users` DISABLE KEYS */;
 INSERT INTO `users` VALUES
 (301,'Reyes, Maria Lourdes','mreyes','$2y$10$xM0K2RA15fCBFuPw3z8tyO74icHTRdYYT2n6CPzaIkY91E9y1yC5K','Active'),
 (302,'Cruz, Angelica','acruz','$2y$10$xM0K2RA15fCBFuPw3z8tyO74icHTRdYYT2n6CPzaIkY91E9y1yC5K','Inactive'),
 (305,'lenard lasala','lenard','$2y$12$nawv4K2UHcnSdApdSD5zNuhMjXYku1FOypf7IFCxtChPHDVLBVZAG','Active');
-/*!40000 ALTER TABLE `users` ENABLE KEYS */;
-UNLOCK TABLES;
 /*!50003 SET @saved_cs_client      = @@character_set_client */ ;
 /*!50003 SET @saved_cs_results     = @@character_set_results */ ;
 /*!50003 SET @saved_col_connection = @@collation_connection */ ;
@@ -580,11 +475,6 @@ DELIMITER ;
 /*!50003 SET character_set_client  = @saved_cs_client */ ;
 /*!50003 SET character_set_results = @saved_cs_results */ ;
 /*!50003 SET collation_connection  = @saved_col_connection */ ;
-
---
--- Temporary table structure for view `vw_document_tracking`
---
-
 SET @saved_cs_client     = @@character_set_client;
 SET character_set_client = utf8mb4;
 /*!50001 CREATE VIEW `vw_document_tracking` AS SELECT
@@ -603,10 +493,6 @@ SET character_set_client = utf8mb4;
  NULL AS `last_action`,
  NULL AS `days_open` */;
 SET character_set_client = @saved_cs_client;
-
---
--- Dumping routines for database 'btrack'
---
 /*!50003 SET @saved_sql_mode       = @@sql_mode */ ;
 /*!50003 SET sql_mode              = 'NO_ZERO_IN_DATE,NO_ZERO_DATE,NO_ENGINE_SUBSTITUTION' */ ;
 /*!50003 SET @saved_cs_client      = @@character_set_client */ ;
@@ -634,7 +520,6 @@ BEGIN
     IF v_lock_result = 1 THEN DO RELEASE_LOCK(v_lock_name); END IF;
     RESIGNAL;
   END;
-
   SELECT status INTO v_status FROM Users WHERE user_id = p_user_id;
   IF v_status IS NULL THEN
     SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'User not found.';
@@ -650,13 +535,11 @@ BEGIN
          AND NOT EXISTS (SELECT 1 FROM Committees WHERE committee_id = p_committee_id) THEN
     SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Committee not found.';
   END IF;
-
   SET v_lock_name = LEFT(CONCAT('btrack-tracking-', SHA2(DATABASE(), 256)), 64);
   SELECT GET_LOCK(v_lock_name, 10) INTO v_lock_result;
   IF COALESCE(v_lock_result, 0) <> 1 THEN
     SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Could not reserve a tracking number. Please try again.';
   END IF;
-
   SET v_recorded_at = NOW();
   SELECT tracking_number INTO v_last_tracking
   FROM Documents
@@ -669,15 +552,12 @@ BEGIN
     SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'The yearly tracking number limit has been reached.';
   END IF;
   SET v_tracking = CONCAT('DOC-', YEAR(v_recorded_at), '-', LPAD(v_sequence + 1, 3, '0'));
-
   INSERT INTO Documents (tracking_number, title, type_id, committee_id, direction,
                          sender_recipient, date_received, status, location_id, recorded_by, created_at)
   VALUES (v_tracking, p_title, p_type_id, p_committee_id, p_direction,
           p_sender_recipient, p_date_received, 'Pending', p_location_id, p_user_id, v_recorded_at);
-
   DO RELEASE_LOCK(v_lock_name);
   SET v_lock_result = 0;
-
   SELECT document_id, tracking_number, status FROM Documents WHERE tracking_number = v_tracking;
 END
 ;;
@@ -703,10 +583,8 @@ BEGIN
   DECLARE v_old INT;
   DECLARE EXIT HANDLER FOR SQLEXCEPTION
   BEGIN SET @current_user_id = NULL; SET @action_remarks = NULL; RESIGNAL; END;
-
   SELECT status INTO v_ustatus FROM Users WHERE user_id = p_user_id;
   SELECT location_id INTO v_old FROM Documents WHERE document_id = p_document_id;
-
   IF v_old IS NULL THEN
     SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Document not found.';
   ELSEIF v_ustatus IS NULL THEN
@@ -720,13 +598,11 @@ BEGIN
   ELSEIF v_old = p_location_id THEN
     SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Document is already in that location.';
   END IF;
-
   SET @current_user_id = p_user_id;
   SET @action_remarks  = p_remarks;
   UPDATE Documents SET location_id = p_location_id WHERE document_id = p_document_id;
   SET @current_user_id = NULL;
   SET @action_remarks  = NULL;
-
   SELECT d.document_id, d.tracking_number,
          CONCAT(l.cabinet, ', ', l.drawer, ', ', l.folder) AS storage_location
   FROM Documents d JOIN Storage_Locations l ON l.location_id = d.location_id
@@ -755,10 +631,8 @@ BEGIN
   DECLARE v_old VARCHAR(30);
   DECLARE EXIT HANDLER FOR SQLEXCEPTION
   BEGIN SET @current_user_id = NULL; SET @action_remarks = NULL; RESIGNAL; END;
-
   SELECT status INTO v_ustatus FROM Users WHERE user_id = p_user_id;
   SELECT status INTO v_old FROM Documents WHERE document_id = p_document_id;
-
   IF v_old IS NULL THEN
     SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Document not found.';
   ELSEIF v_ustatus IS NULL THEN
@@ -770,13 +644,11 @@ BEGIN
   ELSEIF v_old = p_new_status THEN
     SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Document already has that status.';
   END IF;
-
   SET @current_user_id = p_user_id;
   SET @action_remarks  = p_remarks;
   UPDATE Documents SET status = p_new_status WHERE document_id = p_document_id;
   SET @current_user_id = NULL;
   SET @action_remarks  = NULL;
-
   SELECT document_id, tracking_number, status FROM Documents WHERE document_id = p_document_id;
 END
 ;;
@@ -785,11 +657,6 @@ DELIMITER ;
 /*!50003 SET character_set_client  = @saved_cs_client */ ;
 /*!50003 SET character_set_results = @saved_cs_results */ ;
 /*!50003 SET collation_connection  = @saved_col_connection */ ;
-
---
--- Final view structure for view `vw_document_tracking`
---
-
 /*!50001 DROP VIEW IF EXISTS `vw_document_tracking`*/;
 /*!50001 SET @saved_cs_client          = @@character_set_client */;
 /*!50001 SET @saved_cs_results         = @@character_set_results */;
@@ -804,7 +671,6 @@ DELIMITER ;
 /*!50001 SET character_set_results     = @saved_cs_results */;
 /*!50001 SET collation_connection      = @saved_col_connection */;
 /*!40103 SET TIME_ZONE=@OLD_TIME_ZONE */;
-
 /*!40101 SET SQL_MODE=@OLD_SQL_MODE */;
 /*!40014 SET FOREIGN_KEY_CHECKS=@OLD_FOREIGN_KEY_CHECKS */;
 /*!40014 SET UNIQUE_CHECKS=@OLD_UNIQUE_CHECKS */;
@@ -812,5 +678,3 @@ DELIMITER ;
 /*!40101 SET CHARACTER_SET_RESULTS=@OLD_CHARACTER_SET_RESULTS */;
 /*!40101 SET COLLATION_CONNECTION=@OLD_COLLATION_CONNECTION */;
 /*!40111 SET SQL_NOTES=@OLD_SQL_NOTES */;
-
--- Dump completed
