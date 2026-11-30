@@ -16,10 +16,6 @@
 /*!40101 SET @OLD_SQL_MODE=@@SQL_MODE, SQL_MODE='NO_AUTO_VALUE_ON_ZERO' */;
 /*!40111 SET @OLD_SQL_NOTES=@@SQL_NOTES, SQL_NOTES=0 */;
 
--- Added so the file imports without selecting a database first.
-CREATE DATABASE IF NOT EXISTS `btrack` DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci;
-USE `btrack`;
-
 --
 -- Table structure for table `barangay_profile`
 --
@@ -292,6 +288,12 @@ BEGIN
     VALUES (NEW.document_id, COALESCE(@current_user_id, NEW.recorded_by), 'Location Change',
             OLD.location_id, NEW.location_id, COALESCE(@action_remarks, 'Location updated'));
   END IF;
+  IF OLD.title <> NEW.title OR OLD.type_id <> NEW.type_id OR OLD.direction <> NEW.direction
+     OR OLD.sender_recipient <> NEW.sender_recipient OR OLD.date_received <> NEW.date_received THEN
+    INSERT INTO Processing_History (document_id, handled_by, action_type, remarks)
+    VALUES (NEW.document_id, COALESCE(@current_user_id, NEW.recorded_by), 'Details Change',
+            COALESCE(@action_remarks, 'Document details updated'));
+  END IF;
 END 
 */;;
 DELIMITER ;
@@ -347,12 +349,12 @@ CREATE TABLE `processing_history` (
   CONSTRAINT `processing_history_ibfk_2` FOREIGN KEY (`handled_by`) REFERENCES `users` (`user_id`),
   CONSTRAINT `processing_history_ibfk_3` FOREIGN KEY (`old_location_id`) REFERENCES `storage_locations` (`location_id`),
   CONSTRAINT `processing_history_ibfk_4` FOREIGN KEY (`new_location_id`) REFERENCES `storage_locations` (`location_id`),
-  CONSTRAINT `chk_action_type` CHECK (`action_type` in ('Status Change','Location Change')),
+  CONSTRAINT `chk_action_type` CHECK (`action_type` in ('Status Change','Location Change','Details Change')),
   CONSTRAINT `chk_h_old` CHECK (`old_status` is null or `old_status` in ('Pending','In Process','Completed')),
   CONSTRAINT `chk_h_new` CHECK (`new_status` is null or `new_status` in ('Pending','In Process','Completed')),
   CONSTRAINT `chk_h_status_req` CHECK (`action_type` <> 'Status Change' or `new_status` is not null),
   CONSTRAINT `chk_h_loc_req` CHECK (`action_type` <> 'Location Change' or `new_location_id` is not null),
-  CONSTRAINT `chk_h_action_fields` CHECK (`action_type` = 'Status Change' and `new_status` is not null and `old_location_id` is null and `new_location_id` is null or `action_type` = 'Location Change' and `new_location_id` is not null and `old_status` is null and `new_status` is null)
+  CONSTRAINT `chk_h_action_fields` CHECK (`action_type` = 'Status Change' and `new_status` is not null and `old_location_id` is null and `new_location_id` is null or `action_type` = 'Location Change' and `new_location_id` is not null and `old_status` is null and `new_status` is null or `action_type` = 'Details Change' and `old_status` is null and `new_status` is null and `old_location_id` is null and `new_location_id` is null)
 ) ENGINE=InnoDB AUTO_INCREMENT=5090 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 
@@ -550,7 +552,7 @@ LOCK TABLES `users` WRITE;
 /*!40000 ALTER TABLE `users` DISABLE KEYS */;
 INSERT INTO `users` VALUES
 (301,'Reyes, Maria Lourdes','mreyes','$2y$10$xM0K2RA15fCBFuPw3z8tyO74icHTRdYYT2n6CPzaIkY91E9y1yC5K','Active'),
-(302,'Cruz, Angelica','acruz','$2y$10$xM0K2RA15fCBFuPw3z8tyO74icHTRdYYT2n6CPzaIkY91E9y1yC5K','Active'),
+(302,'Cruz, Angelica','acruz','$2y$10$xM0K2RA15fCBFuPw3z8tyO74icHTRdYYT2n6CPzaIkY91E9y1yC5K','Inactive'),
 (305,'lenard lasala','lenard','$2y$12$nawv4K2UHcnSdApdSD5zNuhMjXYku1FOypf7IFCxtChPHDVLBVZAG','Active');
 /*!40000 ALTER TABLE `users` ENABLE KEYS */;
 UNLOCK TABLES;

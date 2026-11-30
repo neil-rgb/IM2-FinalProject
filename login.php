@@ -1,5 +1,6 @@
 <?php
 require_once __DIR__ . '/includes/auth.php';
+require_once __DIR__ . '/includes/login-throttle.php';
 
 require_guest();
 require __DIR__ . '/includes/react-shell.php';
@@ -15,6 +16,9 @@ if (is_post_request()) {
         $loginError = 'Your form session expired. Refresh the page and try again.';
     } elseif ($username === '' || $password === '') {
         $loginError = 'Enter both your username and password before continuing.';
+    } elseif (login_is_throttled($username, (string) ($_SERVER['REMOTE_ADDR'] ?? 'unknown'))) {
+        http_response_code(429);
+        $loginError = 'Too many sign-in attempts. Wait 15 minutes and try again.';
     } else {
         try {
             $statement = db()->prepare(
@@ -24,8 +28,10 @@ if (is_post_request()) {
             $user = $statement->fetch();
 
             if (!$user || $user['status'] !== 'Active' || !password_verify($password, $user['password_hash'])) {
+                login_record_failure($username, (string) ($_SERVER['REMOTE_ADDR'] ?? 'unknown'));
                 $loginError = 'The username or password is incorrect, or the account is inactive.';
             } else {
+                login_clear_failures($username, (string) ($_SERVER['REMOTE_ADDR'] ?? 'unknown'));
                 login_user([
                     'id' => $user['user_id'],
                     'username' => $user['username'],
@@ -171,8 +177,7 @@ $notice = pull_flash() ?? ($notices[$noticeKey] ?? null);
                     </div>
 
                     <div class="account-option">
-                        <span>New to B-TRACK?</span>
-                        <a href="register.php">Create account</a>
+                        <span>Account access is managed by the system administrator.</span>
                     </div>
 
                     <button class="submit-button" type="submit">

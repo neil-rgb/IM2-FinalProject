@@ -54,7 +54,12 @@ function query_value(string $key, string $default = ''): string
 /** Read the supported document list filters for the results and sidebar. */
 function document_list_filters(): array
 {
-    $years = ['2026', '2025'];
+    try {
+        $years = array_map('strval', db()->query('SELECT DISTINCT YEAR(date_received) FROM Documents ORDER BY 1 DESC')->fetchAll(PDO::FETCH_COLUMN));
+    } catch (PDOException $exception) {
+        error_log('B-TRACK year filter load error: ' . $exception->getMessage());
+        $years = [];
+    }
     $statuses = ['Pending', 'In Process', 'Completed'];
     $year = query_value('year', '2026');
     $status = query_value('status');
@@ -199,4 +204,45 @@ function fetch_documents(): array
         SQL;
 
     return db()->query($sql)->fetchAll();
+}
+
+function search_documents(string $search = '', string $year = '', string $status = '', string $category = ''): array
+{
+    $where = [];
+    $params = [];
+    if ($search !== '') {
+        $where[] = '(d.tracking_number LIKE :tracking OR d.title LIKE :title)';
+        $params['tracking'] = '%' . $search . '%';
+        $params['title'] = '%' . $search . '%';
+    }
+    if (preg_match('/^\d{4}$/', $year)) {
+        $where[] = 'YEAR(d.date_received) = :year';
+        $params['year'] = (int) $year;
+    }
+    if (in_array($status, ['Pending', 'In Process', 'Completed'], true)) {
+        $where[] = 'd.status = :status';
+        $params['status'] = $status;
+    }
+    if ($category !== '') {
+        $where[] = 't.type_name = :category';
+        $params['category'] = $category;
+    }
+    $sql = str_replace('ORDER BY d.created_at DESC, d.document_id DESC',
+        ($where ? 'WHERE ' . implode(' AND ', $where) . "\n        " : '') . 'ORDER BY d.created_at DESC, d.document_id DESC LIMIT 500',
+        <<<'SQL'
+        SELECT d.document_id AS id, d.location_id, d.tracking_number AS tracking, d.title,
+               t.type_name AS category, d.direction, d.sender_recipient AS party_name,
+               d.date_received AS recorded, d.status,
+               CONCAT(l.cabinet, ' / ', l.drawer, ' / ', l.folder) AS location,
+               d.created_at AS recorded_at, u.full_name AS recorded_by
+        FROM Documents d
+        JOIN Document_Types t ON t.type_id = d.type_id
+        JOIN Storage_Locations l ON l.location_id = d.location_id
+        JOIN Users u ON u.user_id = d.recorded_by
+        ORDER BY d.created_at DESC, d.document_id DESC
+        SQL
+    );
+    $statement = db()->prepare($sql);
+    $statement->execute($params);
+    return $statement->fetchAll();
 }

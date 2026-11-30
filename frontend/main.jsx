@@ -21,10 +21,12 @@ import "./react.css";
 import albayLocations from "../includes/albay-locations.json";
 import sorsogonLocations from "../includes/sorsogon-locations.json";
 
-const barangayProvinces = [albayLocations, sorsogonLocations];
-
 const base = document.getElementById("btrack-app").dataset.base;
 const url = (path) => base + path;
+const barangayLocalities = {
+  ...Object.fromEntries(Object.entries(albayLocations.localities).map(([code, place]) => [code, { ...place, province: albayLocations.province }])),
+  ...Object.fromEntries(Object.entries(sorsogonLocations.localities).map(([code, place]) => [code, { ...place, province: sorsogonLocations.province }])),
+};
 const storageCode = ({ cabinet, drawer, folder }) => {
   const part = (value, prefix, width = 1) => {
     const digits = String(value).match(/\d+/)?.[0];
@@ -67,6 +69,7 @@ function Icon({ name }) {
     folder: "M3 7h7l2 2h9v12H3zM3 7V4h7l2 3",
     building:
       "M3 21h18M5 21V8l7-4 7 4v13M9 10h1M14 10h1M9 14h1M14 14h1M11 21v-4h2v4",
+    reports: "M4 19V5m0 14h16M8 16v-4m4 4V8m4 8V5",
     exit: "M10 4H5v16h5M14 8l4 4-4 4M18 12H9",
     plus: "M12 4v16M4 12h16",
     edit: "M4 20l1-5L17 3l4 4L9 19zM14 6l4 4",
@@ -199,7 +202,10 @@ function DocumentForm({ data, document, notify, onDone, onCancel }) {
             <select
               name={editing ? "category" : "type_id"}
               value={category}
-              onChange={(event) => setCategory(event.target.value)}
+              onChange={(event) => {
+                setCategory(event.target.value);
+                setFolder("");
+              }}
               required
             >
               <option value="">Choose category</option>
@@ -256,12 +262,16 @@ function DocumentForm({ data, document, notify, onDone, onCancel }) {
             <span>Original paper folder *</span>
             <select
               name="location_id"
+              disabled={!category}
               required
               value={folder}
               onChange={(event) => setFolder(event.target.value)}
             >
-              <option value="">Choose folder</option>
+              <option value="">
+                {category ? "Choose folder" : "Choose a category first"}
+              </option>
               {data.locations
+                .filter((location) => String(location.type_id) === category)
                 .map((location) => (
                   <option
                     key={location.location_id}
@@ -271,6 +281,16 @@ function DocumentForm({ data, document, notify, onDone, onCancel }) {
                   </option>
                 ))}
             </select>
+          </label>
+          <label className="modal-field modal-field--wide document-entry-attachment">
+            <span>Soft copy · optional</span>
+            <input type="file" name="soft_copy" accept=".pdf,.jpg,.jpeg,.png" />
+            <small className="document-entry-hint">
+              PDF, JPG or PNG · up to 10 MB
+              {document?.soft_copy_name
+                ? ` · Current file: ${document.soft_copy_name}`
+                : ""}
+            </small>
           </label>
         </div>
         </section>
@@ -384,24 +404,9 @@ function Records({ data, list, notify }) {
             </select>
           </label>
         )}
-        {list && (
-          <button className="button button--secondary list-print-button" type="button" disabled={!docs.length} onClick={() => window.print()}>
-            Print filtered results
-          </button>
-        )}
         <span className="react-result-count" role="status">{docs.length} {docs.length === 1 ? "record" : "records"}</span>
       </div>
-      <div className={list ? "records-results printable-record-list" : "records-results"} key={list ? "list" : "board"}>
-        {list && (
-          <header className="list-print-heading">
-            <h1>{data.profile?.barangay_name || "Barangay records"} — Document records</h1>
-            <p>{docs.length} {docs.length === 1 ? "record" : "records"} · {data.today}</p>
-            <p>{["status", "category", "year", "search"]
-              .filter(key => params.get(key))
-              .map(key => `${key[0].toUpperCase()}${key.slice(1)}: ${params.get(key)}`)
-              .join(" · ") || "All records"}</p>
-          </header>
-        )}
+      <div className="records-results" key={list ? "list" : "board"}>
         {docs.length === 0 && (
           <div className="list-state">
             <h3>
@@ -428,6 +433,9 @@ function Records({ data, list, notify }) {
                   <span className="cabinet-count" aria-label={`${docs.filter((d) => d.category === type.type_name).length} records`}>
                     {docs.filter((d) => d.category === type.type_name).length}
                   </span>
+                  <p className="cabinet-number">
+                    CABINET {String(type.type_id - 400).padStart(2, "0")}
+                  </p>
                 </header>
                 <div className="cabinet-body">
                   {!docs.some(d => d.category === type.type_name) && <p className="cabinet-empty-message">No records in this category.</p>}
@@ -473,7 +481,13 @@ function RecordTable({ documents, showCategory = true }) {
   const params = new URLSearchParams(location.search);
   params.delete("id");
   params.delete("profile");
-  params.set("from", "list");
+  if (location.pathname.endsWith("/inventory.php")) {
+    params.set("from", "inventory");
+    params.set("inventory_location", params.get("location_id") || "");
+    params.delete("location_id");
+  } else {
+    params.set("from", "list");
+  }
   return (
     <div className="record-table-wrap document-list-wrap" role="region" aria-label="Document records" tabIndex={0}>
       <table className="record-table document-list-table">
@@ -638,6 +652,16 @@ function Record({ data, notify, editing }) {
               <dd>{document.created_at}</dd>
             </div>
           </dl>
+          {document.soft_copy_name && (
+            <a
+              className="button button--secondary"
+              href={url(`documents/soft-copy.php?id=${id}`)}
+              target="_blank"
+              rel="noreferrer"
+            >
+              Open {document.soft_copy_name}
+            </a>
+          )}
         </section>
       </div>
       <section className="record-detail-panel react-history">
@@ -702,16 +726,167 @@ function Record({ data, notify, editing }) {
   );
 }
 
+function Inventory({ data }) {
+  const [params, setParams] = useSearchParams();
+  const selected = params.get("location_id") || "";
+  const folder = data.locations.find(
+    (row) => String(row.location_id) === selected,
+  );
+  const path = folder ? storageCode(folder) : "";
+  const docs = data.documents.filter((row) => String(row.location_id) === selected);
+  return (
+    <section className="inventory-page" aria-labelledby="inventory-page-title">
+      <header className="inventory-page-heading">
+        <h1 id="inventory-page-title">Folder inventory</h1>
+        <p>Check recorded documents against the original papers in a folder.</p>
+      </header>
+      <div className="inventory-controls">
+      <label className="modal-field react-inventory-select">
+        <span>Original paper folder</span>
+        <select
+          value={selected}
+          onChange={(event) => setParams(event.target.value ? { location_id: event.target.value } : {})}
+          aria-controls="inventory-results"
+        >
+          <option value="">Choose folder</option>
+          {data.types.map(type => (
+            <optgroup key={type.type_id} label={type.type_name}>
+              {data.locations.filter(row => String(row.type_id) === String(type.type_id)).map(row => (
+                <option key={row.location_id} value={row.location_id}>{storageCode(row)}</option>
+              ))}
+            </optgroup>
+          ))}
+        </select>
+      </label>
+      <button className="button button--primary inventory-print-button" disabled={!folder} onClick={() => window.print()}>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" aria-hidden="true"><path d="M7 8V3h10v5M7 17H3V8h18v9h-4M7 14h10v7H7zM17 11h1" /></svg>
+        Print inventory
+      </button>
+      </div>
+      <div id="inventory-results" aria-live="polite">
+      {!folder ? (
+        <div className="inventory-empty-state">
+          <Icon name="folder" />
+          <h2>{selected ? "Folder not found" : "Choose a folder to get started"}</h2>
+          <p>Select a storage location to view its recorded documents.</p>
+        </div>
+      ) : (
+        <section className="react-inventory-results">
+          <header className="inventory-result-heading">
+            <div>
+              <h2>{path}</h2>
+              <p>Generated <time dateTime={data.today}>{data.today}</time></p>
+            </div>
+            <span role="status">{docs.length} {docs.length === 1 ? "record" : "records"}</span>
+          </header>
+          <p className="inventory-print-barangay">{data.profile?.barangay_name || "Barangay records"}</p>
+          {docs.length ? <RecordTable documents={docs} /> : (
+            <div className="inventory-empty-state"><h3>No records in this folder</h3><p>Choose another folder to continue checking the inventory.</p></div>
+          )}
+        </section>
+      )}
+      </div>
+    </section>
+  );
+}
+
+function Reports({ data }) {
+  const [params, setParams] = useSearchParams();
+  const selectedStatus = ["Pending", "In Process", "Completed"].includes(params.get("status"))
+    ? params.get("status")
+    : "";
+  const reportTypes = ["Pending", "In Process", "Completed"].map((status) => ({
+    status,
+    count: data.status_counts?.[status] || 0,
+  }));
+  const rows = selectedStatus
+    ? data.documents.filter((row) => row.status === selectedStatus)
+    : [];
+  const printDate = new Intl.DateTimeFormat("en-PH", {
+    year: "numeric", month: "long", day: "numeric",
+  }).format(new Date());
+
+  return (
+    <section className="report-page" aria-labelledby="report-page-title">
+      <header className="report-page-heading">
+        <div>
+          <p className="report-eyebrow">PRINTABLE SUMMARIES</p>
+          <h1 id="report-page-title">Document reports</h1>
+          <p>Choose a processing report to preview or print.</p>
+        </div>
+        {selectedStatus && rows.length > 0 && <button className="button button--primary report-print-button" type="button" onClick={() => window.print()}>Print {selectedStatus.toLowerCase()} report</button>}
+      </header>
+
+      <p className="report-print-meta">
+        {data.profile?.barangay_name || "Barangay records"} · {selectedStatus} documents · Generated {printDate}
+      </p>
+
+      <nav className="report-type-picker" aria-label="Choose a report">
+        {reportTypes.map(({ status, count }) => (
+          <Link
+            className={`report-type-option${selectedStatus === status ? " is-active" : ""}`}
+            key={status}
+            to={`/reports/index.php?status=${encodeURIComponent(status)}`}
+            aria-current={selectedStatus === status ? "page" : undefined}
+          >
+            <span className="report-type-option__copy">
+              <strong>{status} documents</strong>
+            <span>{status === "Pending" ? "Awaiting action" : status === "In Process" ? "Currently being handled" : "Finished processing"}</span>
+            </span>
+            <span className="report-type-option__count">{count}</span>
+          </Link>
+        ))}
+      </nav>
+
+      {!selectedStatus ? (
+        <section className="report-empty report-prompt">
+          <h2>Select a report</h2>
+          <p>Choose a status above to see its print-ready document list.</p>
+        </section>
+      ) : rows.length === 0 ? (
+        <section className="report-empty" aria-live="polite">
+          <h2>No {selectedStatus.toLowerCase()} documents</h2>
+          <p>This report will include documents when their status is {selectedStatus.toLowerCase()}.</p>
+        </section>
+      ) : (
+        <>
+        <div className="report-selected-heading">
+          <div><h2>{selectedStatus} documents</h2><p>{rows.length} {rows.length === 1 ? "document" : "documents"} · sorted by date recorded, newest first</p></div>
+        </div>
+        <div className="record-table-wrap report-table-wrap" role="region" aria-label={`${selectedStatus} document report`} tabIndex={0}>
+          <table className="record-table report-table">
+            <caption className="sr-only">Printable list of {selectedStatus.toLowerCase()} documents with category, received or released date, paper location, and date recorded</caption>
+            <thead><tr>
+              <th scope="col">Document ID</th>
+              <th scope="col">Document title</th>
+              <th scope="col">Category</th>
+              <th scope="col">Received / released</th>
+              <th scope="col">Paper location</th>
+              <th scope="col">Date recorded</th>
+            </tr></thead>
+            <tbody>{rows.map((row) => (
+              <tr key={row.id}>
+                <td><strong>{row.tracking}</strong></td>
+                <td><Link className="record-title" reloadDocument to={`/documents/view.php?id=${row.id}`}>{row.title}</Link></td>
+                <td>{row.category}</td>
+                <td>{row.recorded}</td>
+                <td>{row.location}</td>
+                <td>{String(row.recorded_at || "").slice(0, 10)}</td>
+              </tr>
+            ))}</tbody>
+          </table>
+        </div>
+        </>
+      )}
+    </section>
+  );
+}
+
 function Profile({ data, notify, onClose }) {
   const save = useSave(data, notify);
   const [cityCode, setCityCode] = useState(data.profile?.city_code || "");
   const [barangayCode, setBarangayCode] = useState(data.profile?.barangay_code || "");
-  const [province, setProvince] = useState(() =>
-    barangayProvinces.find(place => place.localities[cityCode])?.province || albayLocations.province
-  );
-  const provinceLocations = barangayProvinces.find(place => place.province === province).localities;
-  const locality = provinceLocations[cityCode];
-  const [officeAddress, setOfficeAddress] = useState(data.profile?.office_address || "");
+  const locality = barangayLocalities[cityCode];
   const cityField = useRef(null);
 
   useEffect(() => {
@@ -739,17 +914,11 @@ function Profile({ data, notify, onClose }) {
         <ErrorMessage error={save.error} />
         <fieldset className="sidebar-profile-fields" disabled={save.isPending}>
           <fieldset className="sidebar-profile-group">
-            <legend>Location</legend>
-            <label className="sidebar-profile-field">
-              <span>Province <b aria-hidden="true">*</b></span>
-              <select value={province} required onChange={(event) => {
-                setProvince(event.target.value);
-                setCityCode("");
-                setBarangayCode("");
-              }}>
-                {barangayProvinces.map(place => <option key={place.province}>{place.province}</option>)}
-              </select>
-            </label>
+            <legend>
+              <span className="sidebar-profile-group-title">
+                Location <small><span className="sr-only">Province: </span>{locality?.province || "Choose a municipality"}</small>
+              </span>
+            </legend>
             <label className="sidebar-profile-field">
               <span>City or municipality <b aria-hidden="true">*</b></span>
               <select ref={cityField} name="city_code" value={cityCode} required onChange={(event) => {
@@ -759,7 +928,7 @@ function Profile({ data, notify, onClose }) {
                 <option value="">Choose a city or municipality</option>
                 {[["city", "Cities"], ["municipality", "Municipalities"]].map(([kind, label]) => (
                   <optgroup key={kind} label={label}>
-                    {Object.entries(provinceLocations)
+                    {Object.entries(barangayLocalities)
                       .filter(([, place]) => place.kind === kind)
                       .map(([code, place]) => <option key={code} value={code}>{place.name}</option>)}
                   </optgroup>
@@ -769,15 +938,7 @@ function Profile({ data, notify, onClose }) {
             {locality && (
               <label className="sidebar-profile-field">
                 <span>Barangay <b aria-hidden="true">*</b></span>
-                <select name="barangay_code" value={barangayCode} required onChange={(event) => {
-                  const code = event.target.value;
-                  setBarangayCode(code);
-                  const name = locality.barangays[code];
-                  if (name) {
-                    const barangay = name.replace(/^(?:barangay|bgy\.?)\s+/i, "");
-                    setOfficeAddress(`Barangay ${barangay}, ${locality.name}, ${province}, Philippines`);
-                  }
-                }}>
+                <select name="barangay_code" value={barangayCode} required onChange={(event) => setBarangayCode(event.target.value)}>
                   <option value="">Choose a barangay</option>
                   {Object.entries(locality.barangays).map(([code, name]) => (
                     <option key={code} value={code}>{name}</option>
@@ -790,7 +951,11 @@ function Profile({ data, notify, onClose }) {
             <legend>Office details</legend>
             <label className="sidebar-profile-field">
               <span>Office address <b aria-hidden="true">*</b></span>
-              <textarea name="office_address" value={officeAddress} onChange={event => setOfficeAddress(event.target.value)} placeholder="Street, purok, or landmark" maxLength={255} rows={2} required />
+              <textarea name="office_address" defaultValue={data.profile?.office_address || ""} placeholder="Street, purok, or landmark" maxLength={255} rows={2} required />
+            </label>
+            <label className="sidebar-profile-field">
+              <span>Contact number <b aria-hidden="true">*</b></span>
+              <input name="contact_number" type="tel" autoComplete="tel" defaultValue={data.profile?.contact_number || ""} maxLength={40} required />
             </label>
           </fieldset>
           <div className="form-actions">
@@ -806,16 +971,16 @@ function Profile({ data, notify, onClose }) {
 }
 
 function App() {
+  const location = useLocation();
   const query = useQuery({
-    queryKey: ["workspace"],
-    queryFn: () => request("api.php"),
+    queryKey: ["workspace", location.search],
+    queryFn: () => request(`api.php${location.search}`),
   });
   const [open, setOpen] = useState(false);
   const [filters, setFilters] = useState(false);
   const [profile, setProfile] = useState(false);
   const [notice, setNotice] = useState("");
   const [params, setParams] = useSearchParams();
-  const location = useLocation();
   const navigate = useNavigate();
   const searchInput = useRef(null);
   const profileTrigger = useRef(null);
@@ -903,6 +1068,8 @@ function App() {
     "/documents/index.php": "All records",
     "/documents/view.php": "Record details",
     "/documents/edit.php": "Edit details",
+    "/documents/inventory.php": "Folder inventory",
+    "/reports/index.php": "Reports",
   };
   const closeProfile = () => {
     setProfile(false);
@@ -930,6 +1097,9 @@ function App() {
   const breadcrumbs = [{ label: "Overview", to: "/dashboard.php" }];
   if (currentRecord && params.get("from") === "list") {
     breadcrumbs.push({ label: "All records", to: "/documents/index.php" });
+  }
+  if (currentRecord && params.get("from") === "inventory") {
+    breadcrumbs.push({ label: "Folder inventory", to: `/documents/inventory.php?location_id=${params.get("inventory_location") || ""}` });
   }
   if (currentRecord) breadcrumbs.push({ label: currentRecord.tracking, to: `/documents/view.php?${params}` });
   if (location.pathname !== "/dashboard.php") breadcrumbs.push({ label: pageNames[location.pathname] || "Records" });
@@ -1017,14 +1187,7 @@ function App() {
                       }
                     >
                       <option value="">All years</option>
-                      {[
-                        ...new Set(
-                          data.documents.map((row) => row.recorded.slice(0, 4)),
-                        ),
-                      ]
-                        .sort()
-                        .reverse()
-                        .map((year) => (
+                      {(data.years || []).map((year) => (
                           <option key={year}>{year}</option>
                         ))}
                     </select>
@@ -1053,6 +1216,14 @@ function App() {
               <Link className="nav-link" to="/documents/index.php">
                 <Icon name="record" />
                 All records
+              </Link>
+              <Link className="nav-link" to="/documents/inventory.php">
+                <Icon name="folder" />
+                Folder inventory
+              </Link>
+              <Link className="nav-link" to="/reports/index.php">
+                <Icon name="reports" />
+                Reports
               </Link>
               <button
                 className="nav-link"
@@ -1140,6 +1311,14 @@ function App() {
                 <Route
                   path="/documents/edit.php"
                   element={<Record data={data} notify={setNotice} editing />}
+                />
+                <Route
+                  path="/documents/inventory.php"
+                  element={<Inventory data={data} />}
+                />
+                <Route
+                  path="/reports/index.php"
+                  element={<Reports data={data} />}
                 />
                 <Route
                   path="*"

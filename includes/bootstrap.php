@@ -10,7 +10,7 @@ if (!defined('APP_NAME')) {
 }
 
 if (!defined('APP_ENV')) {
-    define('APP_ENV', 'development');
+    define('APP_ENV', 'production');
 }
 
 date_default_timezone_set('Asia/Manila');
@@ -51,12 +51,7 @@ if (!isset($_SESSION['_session_started_at'])) {
 
 require_once BASE_PATH . '/includes/functions.php';
 
-$appConfig = BASE_PATH . '/config/app.php';
 $databaseConfig = BASE_PATH . '/config/database.php';
-
-if (is_file($appConfig)) {
-    require_once $appConfig;
-}
 
 if (is_file($databaseConfig)) {
     require_once $databaseConfig;

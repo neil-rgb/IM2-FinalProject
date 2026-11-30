@@ -129,7 +129,7 @@ try {
     }
 
     $recordQuery = $connection->prepare(
-        'SELECT location_id FROM Documents WHERE document_id = :document_id FOR UPDATE'
+        'SELECT location_id, title, sender_recipient, date_received, type_id, direction FROM Documents WHERE document_id = :document_id FOR UPDATE'
     );
     $recordQuery->execute(['document_id' => $documentId]);
     $currentRecord = $recordQuery->fetch();
@@ -151,7 +151,27 @@ try {
          WHERE document_id = :document_id'
     );
     $setAuditContext = $connection->prepare('SET @current_user_id = ?, @action_remarks = ?');
-    $setAuditContext->execute([$userId, 'Original paper location updated while editing document details.']);
+    $changedFields = [];
+    foreach ([
+        'title' => 'Title', 'sender_recipient' => 'Sender or recipient',
+        'date_received' => 'Date received', 'type_id' => 'Category',
+        'direction' => 'Direction', 'location_id' => 'Paper location',
+    ] as $field => $label) {
+        $newValue = match ($field) {
+            'title' => $values['title'],
+            'sender_recipient' => $values['sender_recipient'],
+            'date_received' => $values['date_received'],
+            'type_id' => $categoryId,
+            'direction' => $values['direction'],
+            'location_id' => $locationId,
+        };
+        if ((string) $currentRecord[$field] !== (string) $newValue) {
+            $oldValue = (string) $currentRecord[$field];
+            $changedFields[] = $label . ': ' . $oldValue . ' → ' . (string) $newValue;
+        }
+    }
+    $auditRemark = $changedFields ? mb_strimwidth('Updated: ' . implode('; ', $changedFields), 0, 255, '…', 'UTF-8') : 'Document details saved; no changes detected.';
+    $setAuditContext->execute([$userId, $auditRemark]);
     try {
         $updateQuery->execute([
             'title' => $values['title'],

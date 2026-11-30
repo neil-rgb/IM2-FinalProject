@@ -2,11 +2,15 @@
 declare(strict_types=1);
 
 if (!defined('DB_HOST')) {
-    define('DB_HOST', '127.0.0.1');
-    define('DB_PORT', '3306');
-    define('DB_NAME', 'btrack');
-    define('DB_USER', 'root');
-    define('DB_PASSWORD', '');
+    $localConfig = __DIR__ . '/database.local.php';
+    if (is_file($localConfig)) {
+        require_once $localConfig;
+    }
+    define('DB_HOST', getenv('BTRACK_DB_HOST') ?: '127.0.0.1');
+    define('DB_PORT', getenv('BTRACK_DB_PORT') ?: '3306');
+    define('DB_NAME', getenv('BTRACK_DB_NAME') ?: 'btrack');
+    if (!defined('DB_USER')) define('DB_USER', getenv('BTRACK_DB_USER') ?: 'btrack_app');
+    if (!defined('DB_PASSWORD')) define('DB_PASSWORD', getenv('BTRACK_DB_PASSWORD') ?: '');
 }
 
 function db(): PDO

@@ -2,6 +2,10 @@
 require_once __DIR__ . '/includes/auth.php';
 
 require_guest();
+http_response_code(404);
+header('Location: login.php?notice=registration-closed');
+exit;
+
 require __DIR__ . '/includes/react-shell.php';
 
 $registrationError = '';

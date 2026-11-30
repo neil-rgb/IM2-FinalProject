@@ -48,10 +48,12 @@ try {
         echo json_encode(['document' => $document, 'history' => $history->fetchAll()]);
         exit;
     }
-    $profile = $db->query('SELECT barangay_name,location,office_address FROM Barangay_Profile WHERE profile_id=1')->fetch();
+    $profile = $db->query('SELECT barangay_name,location,office_address,contact_number FROM Barangay_Profile WHERE profile_id=1')->fetch();
     echo json_encode([
         'user' => current_user(), 'csrf' => csrf_token(), 'today' => date('Y-m-d'),
-        'documents' => fetch_documents(),
+        'documents' => search_documents(query_value('search'), query_value('year'), query_value('status'), query_value('category')),
+        'years' => $db->query('SELECT DISTINCT YEAR(date_received) AS year FROM Documents ORDER BY year DESC')->fetchAll(PDO::FETCH_COLUMN),
+        'status_counts' => $db->query("SELECT status, COUNT(*) AS total FROM Documents GROUP BY status")->fetchAll(PDO::FETCH_KEY_PAIR),
         'types' => $db->query('SELECT * FROM Document_Types ORDER BY type_id')->fetchAll(),
         'locations' => $db->query('SELECT * FROM Storage_Locations ORDER BY cabinet,drawer,folder')->fetchAll(),
         'profile' => $profile ? $profile + barangay_profile_selection($profile) : null,
