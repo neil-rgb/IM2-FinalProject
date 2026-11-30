@@ -25,15 +25,12 @@ if (is_int($documentId) && $documentId > 0) {
                     l.drawer,
                     l.folder,
                     d.created_at AS recorded_at,
-                    u.full_name AS recorded_by,
-                    a.file_name AS soft_copy_name
+                    u.full_name AS recorded_by
              FROM Documents d
              JOIN Document_Types t ON t.type_id = d.type_id
              JOIN Storage_Locations l ON l.location_id = d.location_id
              JOIN Users u ON u.user_id = d.recorded_by
-             LEFT JOIN Document_Soft_Copies a ON a.document_id = d.document_id
              WHERE d.document_id = :document_id
-               AND NOT EXISTS (SELECT 1 FROM Document_Recycle_Bin b WHERE b.document_id = d.document_id)
              LIMIT 1'
         );
         $statement->execute(['document_id' => $documentId]);
@@ -225,7 +222,7 @@ $invalidRemarks = $statusDraft['invalid_remarks'] ?? false;
 
                         </section>
 
-                        <section class="record-detail-panel" aria-label="Storage and soft copy">
+                        <section class="record-detail-panel" aria-label="Storage and entry">
                             <section class="record-detail-group" aria-labelledby="record-archive-title">
                                 <h2 id="record-archive-title">Filing &amp; entry</h2>
                                 <dl>
@@ -240,23 +237,6 @@ $invalidRemarks = $statusDraft['invalid_remarks'] ?? false;
                                 </dl>
                             </section>
 
-                            <?php if (user_has_role('Secretary')): ?>
-                                <section class="record-detail-group record-soft-copy" aria-labelledby="record-soft-copy-title">
-                                    <h2 id="record-soft-copy-title">Soft copy</h2>
-                                    <div class="record-soft-copy__details">
-                                        <div>
-                                            <p><?= e($document['soft_copy_name'] ?? 'No soft copy attached') ?></p>
-                                            <?php if ($document['soft_copy_name'] === null): ?><p class="record-soft-copy-hint">You can attach a file in Edit details.</p><?php endif; ?>
-                                        </div>
-                                        <?php if ($document['soft_copy_name'] !== null): ?>
-                                            <div class="record-soft-copy__actions">
-                                                <a class="button button--secondary" href="soft-copy.php?id=<?= e($document['id']) ?>" target="_blank" rel="noopener">Preview</a>
-                                                <a class="button button--secondary" href="soft-copy.php?id=<?= e($document['id']) ?>&amp;download=1">Download</a>
-                                            </div>
-                                        <?php endif; ?>
-                                    </div>
-                                </section>
-                            <?php endif; ?>
                         </section>
                     </div>
                     <details class="record-history" <?= $historyLoadError ? 'open' : '' ?>>

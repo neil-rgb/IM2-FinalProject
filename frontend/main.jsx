@@ -199,10 +199,7 @@ function DocumentForm({ data, document, notify, onDone, onCancel }) {
             <select
               name={editing ? "category" : "type_id"}
               value={category}
-              onChange={(event) => {
-                setCategory(event.target.value);
-                setFolder("");
-              }}
+              onChange={(event) => setCategory(event.target.value)}
               required
             >
               <option value="">Choose category</option>
@@ -259,16 +256,12 @@ function DocumentForm({ data, document, notify, onDone, onCancel }) {
             <span>Original paper folder *</span>
             <select
               name="location_id"
-              disabled={!category}
               required
               value={folder}
               onChange={(event) => setFolder(event.target.value)}
             >
-              <option value="">
-                {category ? "Choose folder" : "Choose a category first"}
-              </option>
+              <option value="">Choose folder</option>
               {data.locations
-                .filter((location) => String(location.type_id) === category)
                 .map((location) => (
                   <option
                     key={location.location_id}
@@ -278,16 +271,6 @@ function DocumentForm({ data, document, notify, onDone, onCancel }) {
                   </option>
                 ))}
             </select>
-          </label>
-          <label className="modal-field modal-field--wide document-entry-attachment">
-            <span>Soft copy · optional</span>
-            <input type="file" name="soft_copy" accept=".pdf,.jpg,.jpeg,.png" />
-            <small className="document-entry-hint">
-              PDF, JPG or PNG · up to 10 MB
-              {document?.soft_copy_name
-                ? ` · Current file: ${document.soft_copy_name}`
-                : ""}
-            </small>
           </label>
         </div>
         </section>
@@ -445,9 +428,6 @@ function Records({ data, list, notify }) {
                   <span className="cabinet-count" aria-label={`${docs.filter((d) => d.category === type.type_name).length} records`}>
                     {docs.filter((d) => d.category === type.type_name).length}
                   </span>
-                  <p className="cabinet-number">
-                    CABINET {String(type.type_id - 400).padStart(2, "0")}
-                  </p>
                 </header>
                 <div className="cabinet-body">
                   {!docs.some(d => d.category === type.type_name) && <p className="cabinet-empty-message">No records in this category.</p>}
@@ -658,16 +638,6 @@ function Record({ data, notify, editing }) {
               <dd>{document.created_at}</dd>
             </div>
           </dl>
-          {document.soft_copy_name && (
-            <a
-              className="button button--secondary"
-              href={url(`documents/soft-copy.php?id=${id}`)}
-              target="_blank"
-              rel="noreferrer"
-            >
-              Open {document.soft_copy_name}
-            </a>
-          )}
         </section>
       </div>
       <section className="record-detail-panel react-history">

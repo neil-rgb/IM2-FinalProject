@@ -351,54 +351,8 @@
         });
     };
 
-    const initStorageLocationSelect = (form) => {
-        const typeSelect = form.querySelector('[name="category"], [name="type_id"]');
-        const locationSelect = form.querySelector('select[name="location_id"]');
-
-        if (!typeSelect || !locationSelect) {
-            return;
-        }
-
-        const placeholder = locationSelect.options[0];
-        const locationOptions = Array.from(locationSelect.options).slice(1);
-        const locationHint = form.querySelector('[data-location-hint]');
-        const updateLocations = () => {
-            const selectedTypeId = typeSelect.value;
-            const hasCategory = selectedTypeId !== '';
-            let hasMatchingFolders = false;
-
-            if (locationSelect.value && locationSelect.selectedOptions[0]?.dataset.typeId !== selectedTypeId) {
-                locationSelect.value = '';
-            }
-
-            for (const option of locationOptions) {
-                const matchesType = hasCategory && option.dataset.typeId === selectedTypeId;
-                option.hidden = !matchesType;
-                option.disabled = !matchesType;
-                hasMatchingFolders ||= matchesType;
-            }
-
-            locationSelect.disabled = !hasCategory;
-            placeholder.textContent = hasCategory && !hasMatchingFolders ? 'No matching folders' : 'Choose a folder';
-
-            if (locationHint) {
-                if (!hasCategory) {
-                    locationHint.textContent = 'Choose a document category first.';
-                } else {
-                    locationHint.textContent = hasMatchingFolders
-                        ? 'Folders are filtered by document category.'
-                        : 'No folders are configured for this category.';
-                }
-            }
-        };
-
-        typeSelect.addEventListener('change', updateLocations);
-        updateLocations();
-    };
 
     const initDocumentForm = (form) => {
-        initStorageLocationSelect(form);
-
         const direction = form.querySelector('[data-direction-select]');
         const partyLabel = form.querySelector('[data-party-label]');
         const transactionLabel = form.querySelector('[data-transaction-label]');

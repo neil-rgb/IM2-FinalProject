@@ -2,7 +2,6 @@
 require_once __DIR__ . '/includes/auth.php';
 require_auth();
 require __DIR__ . '/includes/react-shell.php';
-require_once __DIR__ . '/includes/document-soft-copies.php';
 require_once __DIR__ . '/includes/barangay-location.php';
 
 $activeUser = current_user();
@@ -96,16 +95,13 @@ if (is_post_request() && post_value('_action') === 'save_barangay_profile') {
 try {
     $documentTypes = db()->query('SELECT type_id, type_name FROM Document_Types ORDER BY type_name')->fetchAll();
     $storageLocations = db()->query(
-        'SELECT location_id, type_id, cabinet, drawer, folder FROM Storage_Locations WHERE type_id IS NOT NULL ORDER BY type_id, cabinet, drawer, folder'
+        'SELECT location_id, cabinet, drawer, folder FROM Storage_Locations ORDER BY cabinet, drawer, folder'
     )->fetchAll();
 } catch (PDOException $exception) {
     error_log('B-TRACK dashboard form options error: ' . $exception->getMessage());
     $documentTypes = [];
     $storageLocations = [];
     $formErrors['_form'] = 'Could not load document types and storage locations from MySQL.';
-}
-if (is_post_request() && query_value('add') === '1' && soft_copy_request_too_large()) {
-    $formErrors['soft_copy'] = 'Choose a file no larger than 10 MB, then enter the document details again.';
 }
 if (is_post_request() && post_value('_action') === 'create_document') {
     $showAddModal = true;
@@ -133,31 +129,13 @@ if (is_post_request() && post_value('_action') === 'create_document') {
     if (!$receivedDate || $receivedDate->format('Y-m-d') !== $formValues['date_received'] || $formValues['date_received'] > date('Y-m-d')) {
         $formErrors['date_received'] = 'Choose a valid date that is not in the future.';
     }
-    $validLocationIdsForType = [];
-    foreach ($storageLocations as $location) {
-        if ((string) $location['type_id'] === $formValues['type_id']) {
-            $validLocationIdsForType[] = (string) $location['location_id'];
-        }
-    }
-    if (!in_array($formValues['location_id'], $validLocationIdsForType, true)) {
-        $formErrors['location_id'] = 'Choose a storage location in the cabinet for the selected document type.';
-    }
-
-    $softCopy = null;
-    if ($formErrors === []) {
-        try {
-            $softCopy = read_document_soft_copy_upload();
-            if ($softCopy !== null && !user_has_role('Secretary')) {
-                $formErrors['soft_copy'] = 'Only the barangay secretary can attach a soft copy.';
-            }
-        } catch (InvalidArgumentException $exception) {
-            $formErrors['soft_copy'] = $exception->getMessage();
-        }
+    $validLocationIds = array_map(static fn (array $location): string => (string) $location['location_id'], $storageLocations);
+    if (!in_array($formValues['location_id'], $validLocationIds, true)) {
+        $formErrors['location_id'] = 'Choose a valid storage location.';
     }
 
     if ($formErrors === []) {
         $connection = null;
-        $newSoftCopyPath = null;
         try {
             $connection = db();
             $connection->beginTransaction();
@@ -173,20 +151,12 @@ if (is_post_request() && post_value('_action') === 'create_document') {
             ]);
             $savedDocument = $statement->fetch();
             $statement->closeCursor();
-            if ($softCopy !== null) {
-                $storageKey = bin2hex(random_bytes(20));
-                $newSoftCopyPath = stage_document_soft_copy($softCopy, $storageKey);
-                save_document_soft_copy($connection, (int) $savedDocument['document_id'], $storageKey, $softCopy);
-            }
             $connection->commit();
             flash('success', 'Document saved', ($savedDocument['tracking_number'] ?? 'Document') . ' was recorded as Pending.');
             redirect('dashboard.php');
         } catch (RuntimeException $exception) {
             if ($connection && $connection->inTransaction()) {
                 $connection->rollBack();
-                if ($newSoftCopyPath !== null) {
-                    remove_unused_soft_copy($newSoftCopyPath);
-                }
             }
             error_log('B-TRACK dashboard document save error: ' . $exception->getMessage());
             $formErrors['_form'] = ($exception->errorInfo[0] ?? '') === '45000'
@@ -525,7 +495,6 @@ $breadcrumbItems = [['Overview']];
                                 <header class="cabinet-header">
                                     <h3 title="<?= e($cabinet['name']) ?>"><?= e($cabinet['name']) ?></h3>
                                     <span class="cabinet-count" aria-label="<?= $documentCount ?> records"><?= $documentCount ?></span>
-                                    <span class="cabinet-number"><?= e($cabinet['code']) ?></span>
                                 </header>
 
                                 <div class="cabinet-body">
@@ -634,9 +603,7 @@ $breadcrumbItems = [['Overview']];
                                 <h3 id="modal-location-title">Paper filing</h3>
                                 <?php
                                 $folderFieldId = 'add-location';
-                                $folderTypeId = $formValues['type_id'];
                                 require __DIR__ . '/includes/document-folder-field.php';
-                                require __DIR__ . '/includes/soft-copy-field.php';
                                 ?>
                             </section>
                         </div>

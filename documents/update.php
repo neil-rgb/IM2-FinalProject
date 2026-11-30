@@ -3,14 +3,12 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/../includes/auth.php';
 require_auth('../login.php');
-require_once __DIR__ . '/../includes/document-soft-copies.php';
 
 if (!is_post_request()) {
     redirect('index.php');
 }
 
-$oversizedRequest = soft_copy_request_too_large();
-$documentId = filter_var($oversizedRequest ? query_value('id') : ($_POST['document_id'] ?? null), FILTER_VALIDATE_INT);
+$documentId = filter_var($_POST['document_id'] ?? null, FILTER_VALIDATE_INT);
 if (!is_int($documentId) || $documentId < 1) {
     flash('error', 'Record not found', 'Return to the records list and open the document again.');
     redirect('index.php');
@@ -28,15 +26,6 @@ $values = [
     'location_id' => post_value('location_id'),
 ];
 $errors = [];
-
-if ($oversizedRequest) {
-    $_SESSION['_document_edit_draft'] = [
-        'document_id' => $documentId,
-        'values' => [],
-        'errors' => ['soft_copy' => 'Choose a file no larger than 10 MB. Your saved details are still available.'],
-    ];
-    redirect($editUrl, 303);
-}
 
 if (!verify_csrf_token(isset($_POST['_token']) && is_string($_POST['_token']) ? $_POST['_token'] : null)) {
     $errors['_form'] = 'This form expired. Review the details and save again.';
@@ -93,31 +82,17 @@ if ($errors === []) {
         }
 
         $locationQuery = db()->prepare(
-            'SELECT type_id FROM Storage_Locations WHERE location_id = :location_id LIMIT 1'
+            'SELECT location_id FROM Storage_Locations WHERE location_id = :location_id LIMIT 1'
         );
         $locationQuery->execute(['location_id' => $locationId]);
-        $locationTypeId = $locationQuery->fetchColumn();
+        $locationExists = $locationQuery->fetchColumn();
 
-        if ($locationTypeId === false) {
+        if ($locationExists === false) {
             $errors['location_id'] = 'That folder is no longer available. Choose another folder.';
-        } elseif ((int) $locationTypeId !== $categoryId) {
-            $errors['location_id'] = 'Choose a folder assigned to the selected document category.';
         }
     } catch (PDOException $exception) {
         error_log('B-TRACK document edit validation error: ' . $exception->getMessage());
         $errors['_form'] = 'The record could not be checked right now. Please try again.';
-    }
-}
-
-$softCopy = null;
-if ($errors === []) {
-    try {
-        $softCopy = read_document_soft_copy_upload();
-        if ($softCopy !== null && !user_has_role('Secretary')) {
-            $errors['soft_copy'] = 'Only the barangay secretary can attach a soft copy.';
-        }
-    } catch (InvalidArgumentException $exception) {
-        $errors['soft_copy'] = $exception->getMessage();
     }
 }
 
@@ -138,8 +113,6 @@ if (!is_int($userId) || $userId < 1) {
 }
 
 $connection = db();
-$newSoftCopyPath = null;
-$previousSoftCopyPath = null;
 try {
     $connection->beginTransaction();
 
@@ -156,7 +129,7 @@ try {
     }
 
     $recordQuery = $connection->prepare(
-        'SELECT type_id, location_id FROM Documents WHERE document_id = :document_id FOR UPDATE'
+        'SELECT location_id FROM Documents WHERE document_id = :document_id FOR UPDATE'
     );
     $recordQuery->execute(['document_id' => $documentId]);
     $currentRecord = $recordQuery->fetch();
@@ -167,77 +140,50 @@ try {
         redirect('index.php');
     }
 
-    if (document_is_recycled($connection, $documentId)) {
-        $connection->rollBack();
-        flash('error', 'Record unavailable', 'This record is no longer active.');
-        redirect('index.php', 303);
-    }
-
     $updateQuery = $connection->prepare(
         'UPDATE Documents
          SET title = :title,
              type_id = :type_id,
+             location_id = :location_id,
              direction = :direction,
              sender_recipient = :sender_recipient,
              date_received = :date_received
          WHERE document_id = :document_id'
     );
-    $updateQuery->execute([
-        'title' => $values['title'],
-        'type_id' => $categoryId,
-        'direction' => $values['direction'],
-        'sender_recipient' => $values['sender_recipient'],
-        'date_received' => $values['date_received'],
-        'document_id' => $documentId,
-    ]);
-
-    if ((int) $currentRecord['location_id'] !== $locationId) {
-        $moveQuery = $connection->prepare('CALL sp_move_document(:document_id, :location_id, :user_id, :remarks)');
-        $moveQuery->execute([
-            'document_id' => $documentId,
+    $setAuditContext = $connection->prepare('SET @current_user_id = ?, @action_remarks = ?');
+    $setAuditContext->execute([$userId, 'Original paper location updated while editing document details.']);
+    try {
+        $updateQuery->execute([
+            'title' => $values['title'],
+            'type_id' => $categoryId,
             'location_id' => $locationId,
-            'user_id' => $userId,
-            'remarks' => 'Original paper location updated while editing document details.',
+            'direction' => $values['direction'],
+            'sender_recipient' => $values['sender_recipient'],
+            'date_received' => $values['date_received'],
+            'document_id' => $documentId,
         ]);
-        $moveQuery->fetchAll();
-        $moveQuery->closeCursor();
+    } finally {
+        $connection->exec('SET @current_user_id = NULL, @action_remarks = NULL');
     }
 
-    if ($softCopy !== null) {
-        $previousQuery = $connection->prepare('SELECT storage_key FROM Document_Soft_Copies WHERE document_id = ? FOR UPDATE');
-        $previousQuery->execute([$documentId]);
-        $previousKey = $previousQuery->fetchColumn();
-        $storageKey = bin2hex(random_bytes(20));
-        $newSoftCopyPath = stage_document_soft_copy($softCopy, $storageKey);
-        if (is_string($previousKey)) {
-            $previousSoftCopyPath = document_soft_copy_path($previousKey);
-        }
-        save_document_soft_copy($connection, $documentId, $storageKey, $softCopy);
-    }
     $connection->commit();
-    if ($previousSoftCopyPath !== null) {
-        remove_unused_soft_copy($previousSoftCopyPath);
-    }
     flash('success', 'Saved', 'Document details saved.');
     redirect($recordUrl, 303);
 } catch (RuntimeException $exception) {
     if ($connection->inTransaction()) {
         $connection->rollBack();
-        if ($newSoftCopyPath !== null) {
-            remove_unused_soft_copy($newSoftCopyPath);
-        }
     }
 
     error_log('B-TRACK document edit save error: ' . $exception->getMessage());
     $databaseMessage = (string) ($exception->errorInfo[2] ?? '');
     $safeBusinessMessages = [
-        'Choose a storage location inside the cabinet for this document category.',
+        'Storage location not found.',
         'Only Active accounts can record or update documents.',
         'Document not found.',
     ];
     $formMessage = in_array($databaseMessage, $safeBusinessMessages, true)
         ? $databaseMessage
-        : 'The document could not be saved. Review your changes and choose the file again if you were attaching one.';
+        : 'The document could not be saved. Review your changes and try again.';
 
     $_SESSION['_document_edit_draft'] = [
         'document_id' => $documentId,

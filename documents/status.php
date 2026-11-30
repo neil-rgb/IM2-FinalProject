@@ -78,11 +78,6 @@ try {
         redirect('index.php', 303);
     }
 
-    if (document_is_recycled($connection, $documentId)) {
-        $connection->rollBack();
-        $reject('This record is no longer active.');
-    }
-
     if ($currentStatus !== $expectedStatus) {
         $connection->rollBack();
         $reject('The status changed since you opened the form. Review the current status before continuing.');

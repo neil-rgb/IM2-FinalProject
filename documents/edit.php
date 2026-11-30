@@ -4,7 +4,6 @@ declare(strict_types=1);
 require_once __DIR__ . '/../includes/auth.php';
 require_auth('../login.php');
 require __DIR__ . '/../includes/react-shell.php';
-require_once __DIR__ . '/../includes/document-soft-copies.php';
 
 $documentId = filter_input(INPUT_GET, 'id', FILTER_VALIDATE_INT);
 $document = null;
@@ -28,11 +27,9 @@ if (!is_int($documentId) || $documentId < 1) {
         $statement = db()->prepare(
             'SELECT d.document_id AS id, d.tracking_number, d.title, d.type_id,
                     d.direction, d.sender_recipient, d.date_received, d.status,
-                    d.location_id, d.created_at, a.file_name AS soft_copy_name
+                    d.location_id, d.created_at
              FROM Documents d
-             LEFT JOIN Document_Soft_Copies a ON a.document_id = d.document_id
              WHERE d.document_id = :document_id
-               AND NOT EXISTS (SELECT 1 FROM Document_Recycle_Bin b WHERE b.document_id = d.document_id)
              LIMIT 1'
         );
         $statement->execute(['document_id' => $documentId]);
@@ -42,10 +39,9 @@ if (!is_int($documentId) || $documentId < 1) {
             'SELECT type_id, type_name FROM Document_Types ORDER BY type_name'
         )->fetchAll();
         $storageLocations = db()->query(
-            'SELECT location_id, type_id, cabinet, drawer, folder
+            'SELECT location_id, cabinet, drawer, folder
              FROM Storage_Locations
-             WHERE type_id IS NOT NULL
-             ORDER BY type_id, cabinet, drawer, folder'
+             ORDER BY cabinet, drawer, folder'
         )->fetchAll();
     } catch (PDOException $exception) {
         error_log('B-TRACK edit form load error: ' . $exception->getMessage());
@@ -81,7 +77,6 @@ if ($document) {
 }
 $breadcrumbItems[] = ['Edit details'];
 
-$currentSoftCopyName = $document['soft_copy_name'] ?? null;
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -137,7 +132,6 @@ $currentSoftCopyName = $document['soft_copy_name'] ?? null;
                                     'sender_recipient' => 'Sender or recipient',
                                     'date_received' => 'Received or released date',
                                     'location_id' => 'Original paper folder',
-                                    'soft_copy' => 'Soft copy',
                                 ];
                                 $fieldAnchors = [
                                     'title' => 'edit-title',
@@ -146,7 +140,6 @@ $currentSoftCopyName = $document['soft_copy_name'] ?? null;
                                     'sender_recipient' => 'edit-sender-recipient',
                                     'date_received' => 'edit-date-received',
                                     'location_id' => 'edit-location_id',
-                                    'soft_copy' => 'document-soft-copy',
                                 ];
                                 $fieldErrorKeys = array_intersect(array_keys($formErrors), array_keys($fieldLabels));
                                 ?>
@@ -215,10 +208,8 @@ $currentSoftCopyName = $document['soft_copy_name'] ?? null;
                                     <h2 id="edit-location-section-title">Paper filing</h2>
                                     <?php
                                     $folderFieldId = 'edit-location_id';
-                                    $folderTypeId = $formValues['category'];
                                     require __DIR__ . '/../includes/document-folder-field.php';
                                     ?>
-                                    <?php require __DIR__ . '/../includes/soft-copy-field.php'; ?>
                                 </section>
                             </div>
 

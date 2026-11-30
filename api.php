@@ -31,12 +31,10 @@ try {
     if (query_value('record') !== '') {
         $id = filter_var(query_value('record'), FILTER_VALIDATE_INT);
         $record = $db->prepare(
-            'SELECT d.*, u.full_name AS recorded_by_name, a.file_name AS soft_copy_name
+            'SELECT d.*, u.full_name AS recorded_by_name
              FROM Documents d
              JOIN Users u ON u.user_id = d.recorded_by
-             LEFT JOIN Document_Soft_Copies a ON a.document_id = d.document_id
-             WHERE d.document_id = ?
-               AND NOT EXISTS (SELECT 1 FROM Document_Recycle_Bin b WHERE b.document_id = d.document_id)'
+             WHERE d.document_id = ?'
         );
         $record->execute([$id ?: 0]);
         $document = $record->fetch();
@@ -55,7 +53,7 @@ try {
         'user' => current_user(), 'csrf' => csrf_token(), 'today' => date('Y-m-d'),
         'documents' => fetch_documents(),
         'types' => $db->query('SELECT * FROM Document_Types ORDER BY type_id')->fetchAll(),
-        'locations' => $db->query('SELECT * FROM Storage_Locations WHERE type_id IS NOT NULL ORDER BY type_id,cabinet,drawer,folder')->fetchAll(),
+        'locations' => $db->query('SELECT * FROM Storage_Locations ORDER BY cabinet,drawer,folder')->fetchAll(),
         'profile' => $profile ? $profile + barangay_profile_selection($profile) : null,
         'notice' => pull_flash()
     ]);

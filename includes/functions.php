@@ -141,12 +141,6 @@ function verify_csrf_token(?string $token): bool
         && hash_equals($sessionToken, $token);
 }
 
-/** Create the stable document ID from its intake cabinet and sequence. */
-function tracking_number(int $cabinet, int $sequence): string
-{
-    return sprintf('C%d-%03d', max(1, $cabinet), max(0, $sequence));
-}
-
 /** Show an exact storage location in a compact, unambiguous form. */
 function storage_location_code(string $cabinet, string $drawer, string $folder): string
 {
@@ -181,16 +175,6 @@ function next_document_status(string $status): ?string
     };
 }
 
-/** Call after locking the document row to serialize edits with bin moves and restores. */
-function document_is_recycled(PDO $connection, int $documentId): bool
-{
-    $query = $connection->prepare(
-        'SELECT document_id FROM Document_Recycle_Bin WHERE document_id = :document_id FOR UPDATE'
-    );
-    $query->execute(['document_id' => $documentId]);
-    return $query->fetchColumn() !== false;
-}
-
 /** Read document rows in the shape shared by the cabinet and list views. */
 function fetch_documents(): array
 {
@@ -211,7 +195,6 @@ function fetch_documents(): array
         JOIN Document_Types t ON t.type_id = d.type_id
         JOIN Storage_Locations l ON l.location_id = d.location_id
         JOIN Users u ON u.user_id = d.recorded_by
-        WHERE NOT EXISTS (SELECT 1 FROM Document_Recycle_Bin b WHERE b.document_id = d.document_id)
         ORDER BY d.created_at DESC, d.document_id DESC
         SQL;
 
