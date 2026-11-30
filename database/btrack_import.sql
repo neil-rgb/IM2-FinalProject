@@ -16,6 +16,10 @@
 /*!40101 SET @OLD_SQL_MODE=@@SQL_MODE, SQL_MODE='NO_AUTO_VALUE_ON_ZERO' */;
 /*!40111 SET @OLD_SQL_NOTES=@@SQL_NOTES, SQL_NOTES=0 */;
 
+-- Added so the file imports without selecting a database first.
+CREATE DATABASE IF NOT EXISTS `btrack` DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci;
+USE `btrack`;
+
 --
 -- Table structure for table `barangay_profile`
 --
