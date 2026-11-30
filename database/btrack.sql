@@ -3,6 +3,7 @@
 -- Schema follows the revised Week 2 ERD / data dictionary (MySQL 8.0+)
 -- ID ranges: Committees 201+ | Users 301+ | Document_Types 401+
 --            Storage_Locations 501+ | Documents 1001+ | History 5001+
+-- Tracking numbers: DOC-YYYY-NNN (for example DOC-2026-001)
 -- =====================================================================
 SET FOREIGN_KEY_CHECKS = 0;
 
@@ -68,7 +69,7 @@ CREATE TABLE Documents (
   location_id      INT NOT NULL,
   recorded_by      INT NOT NULL,
   created_at       DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  CONSTRAINT chk_tracking  CHECK (tracking_number REGEXP '^C[1-9]-[1-9][0-9]{2,}$'),
+  CONSTRAINT chk_tracking  CHECK (tracking_number REGEXP '^DOC-[0-9]{4}-[0-9]{3}$'),
   CONSTRAINT chk_direction CHECK (direction IN ('Incoming','Outgoing')),
   CONSTRAINT chk_sender    CHECK (CHAR_LENGTH(TRIM(sender_recipient)) > 0),
   CONSTRAINT chk_status    CHECK (status IN ('Pending','In Process','Completed')),
@@ -78,13 +79,12 @@ CREATE TABLE Documents (
   FOREIGN KEY (recorded_by)  REFERENCES Users(user_id)
 ) AUTO_INCREMENT=1001;
 
--- A single, atomic sequence keeps displayed IDs short and unique across years.
+-- One atomic counter per year generates DOC-YYYY-NNN (counter_name 'doc-2026' -> DOC-2026-001, 002, ...).
+-- The first document of a new year starts again at 001.
 CREATE TABLE Document_Tracking_Counter (
   counter_name VARCHAR(30) PRIMARY KEY,
   last_value   BIGINT UNSIGNED NOT NULL DEFAULT 0
 ) ENGINE=InnoDB;
-INSERT INTO Document_Tracking_Counter (counter_name, last_value) VALUES
- ('cabinet-1',100),('cabinet-2',200),('cabinet-3',300),('cabinet-4',400),('cabinet-5',500);
 
 CREATE TABLE Document_Soft_Copies (
   document_id INT PRIMARY KEY,
@@ -233,7 +233,7 @@ END$$
 -- 3. STORED PROCEDURES
 -- ---------------------------------------------------------------------
 
--- 3a. Record a new document: generates a cabinet-based permanent ID such as C1-101.
+-- 3a. Record a new document: generates the tracking number DOC-YYYY-NNN.
 CREATE PROCEDURE sp_add_document (
   IN p_user_id INT, IN p_title VARCHAR(150), IN p_type_id INT, IN p_committee_id INT,
   IN p_direction VARCHAR(20), IN p_sender_recipient VARCHAR(100), IN p_date_received DATE,
@@ -241,10 +241,8 @@ CREATE PROCEDURE sp_add_document (
 )
 BEGIN
   DECLARE v_status VARCHAR(10);
+  DECLARE v_year INT;
   DECLARE v_sequence BIGINT UNSIGNED;
-  DECLARE v_cabinet VARCHAR(30);
-  DECLARE v_cabinet_number INT UNSIGNED;
-  DECLARE v_counter_name VARCHAR(30);
   DECLARE v_tracking VARCHAR(30);
 
   SELECT status INTO v_status FROM Users WHERE user_id = p_user_id;
@@ -265,22 +263,13 @@ BEGIN
     SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Committee not found.';
   END IF;
 
-  SELECT cabinet INTO v_cabinet
-  FROM Storage_Locations
-  WHERE location_id = p_location_id AND type_id = p_type_id;
-  SET v_cabinet_number = CAST(REPLACE(v_cabinet, 'Cabinet ', '') AS UNSIGNED);
-  IF v_cabinet_number < 1 OR v_cabinet_number > 9 THEN
-    SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'The selected cabinet does not have a valid cabinet number.';
-  END IF;
-  SET v_counter_name = CONCAT('cabinet-', v_cabinet_number);
-  UPDATE Document_Tracking_Counter
-  SET last_value = LAST_INSERT_ID(last_value + 1)
-  WHERE counter_name = v_counter_name;
-  IF ROW_COUNT() <> 1 THEN
-    SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'The document ID sequence is unavailable.';
-  END IF;
+  -- One atomic counter per year: the first document of a year gets 001.
+  SET v_year = YEAR(p_date_received);
+  INSERT INTO Document_Tracking_Counter (counter_name, last_value)
+  VALUES (CONCAT('doc-', v_year), LAST_INSERT_ID(1))
+  ON DUPLICATE KEY UPDATE last_value = LAST_INSERT_ID(last_value + 1);
   SET v_sequence = LAST_INSERT_ID();
-  SET v_tracking = CONCAT('C', v_cabinet_number, '-', LPAD(v_sequence, 3, '0'));
+  SET v_tracking = CONCAT('DOC-', v_year, '-', LPAD(v_sequence, 3, '0'));
 
   INSERT INTO Documents (tracking_number, title, type_id, committee_id, direction,
                          sender_recipient, date_received, status, location_id, recorded_by)
@@ -428,55 +417,58 @@ INSERT INTO Storage_Locations (location_id, type_id, cabinet, drawer, folder) VA
 -- created_at and history action_date use the import time, when these samples are recorded.
 -- The AFTER INSERT trigger writes the initial Pending and storage history entries.
 INSERT INTO Documents (document_id, tracking_number, title, type_id, committee_id, direction, sender_recipient, date_received, status, location_id, recorded_by) VALUES
- (1001,'C3-301','Request Letter for Drainage Clearing in Purok 2',403,204,'Incoming','Purok 2 Residents','2026-11-03','Pending',507,301),
- (1002,'C3-302','Endorsement Letter for Purok 3 Streetlight Repair',403,204,'Outgoing','Municipal Engineering Office','2026-11-04','Pending',508,301),
- (1003,'C4-401','Notice of Barangay Solid Waste Management Committee Meeting - November 2026',404,203,'Outgoing','Barangay Solid Waste Management Committee','2026-11-05','Pending',510,301),
- (1004,'C1-101','Itemized Monthly Collections and Disbursements - October 2026',401,201,'Outgoing','Municipal Accounting Office','2026-11-05','Pending',501,301),
- (1005,'C2-201','Resolution No. 018, s. 2026 - Requesting Funds for Drainage Rehabilitation',402,204,'Outgoing','Office of the Municipal Mayor','2026-11-10','Pending',505,301),
- (1006,'C3-303','Request Letter for Community Health Outreach Assistance',403,203,'Outgoing','Municipal Health Office','2026-11-10','Pending',509,301),
- (1007,'C1-102','Quarterly Report of Receipts - Third Quarter 2026',401,201,'Outgoing','Municipal Accounting Office','2026-11-12','Pending',503,301),
- (1008,'C5-501','Minutes and Attendance Sheet - Regular Sangguniang Barangay Session, November 16, 2026',405,NULL,'Incoming','Office of the Sangguniang Barangay','2026-11-17','Pending',513,301),
- (1009,'C3-304','Proposed Barangay Annual Budget - FY 2027',401,201,'Outgoing','Municipal Budget Office','2026-11-18','Pending',502,301),
- (1010,'C5-502','Annual Procurement Plan - FY 2027',401,201,'Outgoing','Municipal Budget Office','2026-11-18','Pending',502,301),
- (1011,'C3-305','Resolution No. 019, s. 2026 - Approving the Solid Waste Management Action Plan',402,203,'Outgoing','Municipal Environment and Natural Resources Office','2026-11-19','Pending',504,301),
- (1012,'C3-306','Resolution No. 020, s. 2026 - Supporting Barangay Road Clearing Operations',402,204,'Outgoing','Office of the Municipal Mayor','2026-11-19','Pending',506,301),
- (1013,'C4-402','Resolution No. 021, s. 2026 - Adopting the Barangay GAD Plan and Budget for FY 2027',402,NULL,'Outgoing','Municipal GAD Focal Point System','2026-11-20','Pending',505,301),
- (1014,'C1-103','Request Letter for Use of the Barangay Covered Court',403,NULL,'Incoming','Purok 1 Youth Organization','2026-11-20','Pending',507,301),
- (1015,'C2-202','Invitation to Municipal Disaster Preparedness Coordination Meeting',404,NULL,'Incoming','Municipal Disaster Risk Reduction and Management Office','2026-11-23','Pending',511,301),
- (1016,'C3-307','Notice of Barangay Council for the Protection of Children Meeting',404,NULL,'Outgoing','Barangay Council for the Protection of Children Members','2026-11-23','Pending',510,301),
- (1017,'C1-104','Transmittal Letter for the Proposed Barangay Annual Budget - FY 2027',404,201,'Outgoing','Office of the Sangguniang Bayan','2026-11-24','Pending',512,301),
- (1018,'C5-503','Minutes and Attendance Sheet - Barangay Solid Waste Management Committee Meeting',405,203,'Incoming','Barangay Solid Waste Management Committee Secretariat','2026-11-24','Pending',514,301),
- (1019,'C1-105','Barangay GAD Accomplishment Report - Third Quarter 2026',405,NULL,'Outgoing','Municipal GAD Focal Point System','2026-11-25','Pending',515,301),
- (1020,'C1-106','Barangay Solid Waste Management Accomplishment Report - October 2026',405,203,'Outgoing','Municipal Environment and Natural Resources Office','2026-11-25','Pending',514,301);
+ (1001,'DOC-2026-001','Request Letter for Drainage Clearing in Purok 2',403,204,'Incoming','Purok 2 Residents','2026-11-03','Pending',507,301),
+ (1002,'DOC-2026-002','Endorsement Letter for Purok 3 Streetlight Repair',403,204,'Outgoing','Municipal Engineering Office','2026-11-04','Pending',508,301),
+ (1003,'DOC-2026-003','Notice of Barangay Solid Waste Management Committee Meeting - November 2026',404,203,'Outgoing','Barangay Solid Waste Management Committee','2026-11-05','Pending',510,301),
+ (1004,'DOC-2026-004','Itemized Monthly Collections and Disbursements - October 2026',401,201,'Outgoing','Municipal Accounting Office','2026-11-05','Pending',501,301),
+ (1005,'DOC-2026-005','Resolution No. 018, s. 2026 - Requesting Funds for Drainage Rehabilitation',402,204,'Outgoing','Office of the Municipal Mayor','2026-11-10','Pending',505,301),
+ (1006,'DOC-2026-006','Request Letter for Community Health Outreach Assistance',403,203,'Outgoing','Municipal Health Office','2026-11-10','Pending',509,301),
+ (1007,'DOC-2026-007','Quarterly Report of Receipts - Third Quarter 2026',401,201,'Outgoing','Municipal Accounting Office','2026-11-12','Pending',503,301),
+ (1008,'DOC-2026-008','Minutes and Attendance Sheet - Regular Sangguniang Barangay Session, November 16, 2026',405,NULL,'Incoming','Office of the Sangguniang Barangay','2026-11-17','Pending',513,301),
+ (1009,'DOC-2026-009','Proposed Barangay Annual Budget - FY 2027',401,201,'Outgoing','Municipal Budget Office','2026-11-18','Pending',502,301),
+ (1010,'DOC-2026-010','Annual Procurement Plan - FY 2027',401,201,'Outgoing','Municipal Budget Office','2026-11-18','Pending',502,301),
+ (1011,'DOC-2026-011','Resolution No. 019, s. 2026 - Approving the Solid Waste Management Action Plan',402,203,'Outgoing','Municipal Environment and Natural Resources Office','2026-11-19','Pending',504,301),
+ (1012,'DOC-2026-012','Resolution No. 020, s. 2026 - Supporting Barangay Road Clearing Operations',402,204,'Outgoing','Office of the Municipal Mayor','2026-11-19','Pending',506,301),
+ (1013,'DOC-2026-013','Resolution No. 021, s. 2026 - Adopting the Barangay GAD Plan and Budget for FY 2027',402,NULL,'Outgoing','Municipal GAD Focal Point System','2026-11-20','Pending',505,301),
+ (1014,'DOC-2026-014','Request Letter for Use of the Barangay Covered Court',403,NULL,'Incoming','Purok 1 Youth Organization','2026-11-20','Pending',507,301),
+ (1015,'DOC-2026-015','Invitation to Municipal Disaster Preparedness Coordination Meeting',404,NULL,'Incoming','Municipal Disaster Risk Reduction and Management Office','2026-11-23','Pending',511,301),
+ (1016,'DOC-2026-016','Notice of Barangay Council for the Protection of Children Meeting',404,NULL,'Outgoing','Barangay Council for the Protection of Children Members','2026-11-23','Pending',510,301),
+ (1017,'DOC-2026-017','Transmittal Letter for the Proposed Barangay Annual Budget - FY 2027',404,201,'Outgoing','Office of the Sangguniang Bayan','2026-11-24','Pending',512,301),
+ (1018,'DOC-2026-018','Minutes and Attendance Sheet - Barangay Solid Waste Management Committee Meeting',405,203,'Incoming','Barangay Solid Waste Management Committee Secretariat','2026-11-24','Pending',514,301),
+ (1019,'DOC-2026-019','Barangay GAD Accomplishment Report - Third Quarter 2026',405,NULL,'Outgoing','Municipal GAD Focal Point System','2026-11-25','Pending',515,301),
+ (1020,'DOC-2026-020','Barangay Solid Waste Management Accomplishment Report - October 2026',405,203,'Outgoing','Municipal Environment and Natural Resources Office','2026-11-25','Pending',514,301);
 
-UPDATE Document_Tracking_Counter
-JOIN (
-  SELECT CONCAT('cabinet-', SUBSTRING(SUBSTRING_INDEX(tracking_number, '-', 1), 2)) AS counter_name,
-         MAX(CAST(SUBSTRING_INDEX(tracking_number, '-', -1) AS UNSIGNED)) AS last_value
-  FROM Documents
-  GROUP BY SUBSTRING_INDEX(tracking_number, '-', 1)
-) ids ON ids.counter_name = Document_Tracking_Counter.counter_name
-SET Document_Tracking_Counter.last_value = GREATEST(Document_Tracking_Counter.last_value, ids.last_value);
+-- Bring the yearly counters up to the highest tracking number already used,
+-- so the next document recorded continues the sequence (DOC-2026-021, ...).
+INSERT INTO Document_Tracking_Counter (counter_name, last_value)
+SELECT CONCAT('doc-', SUBSTRING(tracking_number, 5, 4)),
+       MAX(CAST(SUBSTRING(tracking_number, 10) AS UNSIGNED))
+FROM Documents
+GROUP BY SUBSTRING(tracking_number, 5, 4)
+ON DUPLICATE KEY UPDATE last_value = GREATEST(last_value, VALUES(last_value));
 
--- Processing outcomes are recorded by the secretary through the existing procedures.
-CALL sp_update_document_status(1001, 'In Process', 301, 'Request referred for inspection and preparation of an endorsement.');
-CALL sp_update_document_status(1001, 'Completed', 301, 'Endorsement transmitted to the Municipal Engineering Office; receiving copy filed.');
-CALL sp_update_document_status(1002, 'In Process', 301, 'Preparing the endorsement and checking the reported streetlight locations.');
-CALL sp_update_document_status(1003, 'In Process', 301, 'Preparing meeting notices for distribution.');
-CALL sp_update_document_status(1003, 'Completed', 301, 'Signed meeting notices distributed; office copy filed.');
-CALL sp_update_document_status(1004, 'In Process', 301, 'Awaiting the signed report from the barangay treasurer for transmittal.');
-CALL sp_update_document_status(1005, 'In Process', 301, 'Preparing the certified resolution and transmittal copy.');
-CALL sp_update_document_status(1007, 'In Process', 301, 'Checking the signed report and supporting attachments.');
-CALL sp_update_document_status(1007, 'Completed', 301, 'Report transmitted to the Municipal Accounting Office; acknowledged copy filed.');
-CALL sp_update_document_status(1008, 'In Process', 301, 'Checking the minutes and attendance sheet for signatures.');
-CALL sp_update_document_status(1008, 'Completed', 301, 'Signed minutes and attendance sheet filed in the session records folder.');
-CALL sp_update_document_status(1011, 'In Process', 301, 'Checking the certified resolution and approved action plan before release.');
-CALL sp_update_document_status(1014, 'In Process', 301, 'Verifying venue availability before referring the request for approval.');
-CALL sp_update_document_status(1015, 'In Process', 301, 'Invitation received and forwarded to the Punong Barangay for scheduling.');
-CALL sp_update_document_status(1015, 'Completed', 301, 'Attendance confirmation sent; invitation and reply filed.');
-CALL sp_update_document_status(1018, 'In Process', 301, 'Collecting committee signatures for the minutes and attendance sheet.');
-CALL sp_update_document_status(1018, 'Completed', 301, 'Signed committee meeting records filed.');
-CALL sp_move_document(1002, 509, 301, 'Endorsement filed in Cabinet 03, Drawer 2, Folder 001.');
+-- Processing outcomes recorded by the secretary account. These use plain UPDATE statements
+-- (not CALL) so the file imports cleanly in phpMyAdmin. The trigger trg_documents_after_update
+-- writes the processing history exactly as it does when the stored procedures are used.
+SET @current_user_id = 301, @action_remarks = 'Request referred for inspection and preparation of an endorsement.'; UPDATE Documents SET status = 'In Process' WHERE document_id = 1001;
+SET @current_user_id = 301, @action_remarks = 'Endorsement transmitted to the Municipal Engineering Office; receiving copy filed.'; UPDATE Documents SET status = 'Completed' WHERE document_id = 1001;
+SET @current_user_id = 301, @action_remarks = 'Preparing the endorsement and checking the reported streetlight locations.'; UPDATE Documents SET status = 'In Process' WHERE document_id = 1002;
+SET @current_user_id = 301, @action_remarks = 'Preparing meeting notices for distribution.'; UPDATE Documents SET status = 'In Process' WHERE document_id = 1003;
+SET @current_user_id = 301, @action_remarks = 'Signed meeting notices distributed; office copy filed.'; UPDATE Documents SET status = 'Completed' WHERE document_id = 1003;
+SET @current_user_id = 301, @action_remarks = 'Awaiting the signed report from the barangay treasurer for transmittal.'; UPDATE Documents SET status = 'In Process' WHERE document_id = 1004;
+SET @current_user_id = 301, @action_remarks = 'Preparing the certified resolution and transmittal copy.'; UPDATE Documents SET status = 'In Process' WHERE document_id = 1005;
+SET @current_user_id = 301, @action_remarks = 'Checking the signed report and supporting attachments.'; UPDATE Documents SET status = 'In Process' WHERE document_id = 1007;
+SET @current_user_id = 301, @action_remarks = 'Report transmitted to the Municipal Accounting Office; acknowledged copy filed.'; UPDATE Documents SET status = 'Completed' WHERE document_id = 1007;
+SET @current_user_id = 301, @action_remarks = 'Checking the minutes and attendance sheet for signatures.'; UPDATE Documents SET status = 'In Process' WHERE document_id = 1008;
+SET @current_user_id = 301, @action_remarks = 'Signed minutes and attendance sheet filed in the session records folder.'; UPDATE Documents SET status = 'Completed' WHERE document_id = 1008;
+SET @current_user_id = 301, @action_remarks = 'Checking the certified resolution and approved action plan before release.'; UPDATE Documents SET status = 'In Process' WHERE document_id = 1011;
+SET @current_user_id = 301, @action_remarks = 'Verifying venue availability before referring the request for approval.'; UPDATE Documents SET status = 'In Process' WHERE document_id = 1014;
+SET @current_user_id = 301, @action_remarks = 'Invitation received and forwarded to the Punong Barangay for scheduling.'; UPDATE Documents SET status = 'In Process' WHERE document_id = 1015;
+SET @current_user_id = 301, @action_remarks = 'Attendance confirmation sent; invitation and reply filed.'; UPDATE Documents SET status = 'Completed' WHERE document_id = 1015;
+SET @current_user_id = 301, @action_remarks = 'Collecting committee signatures for the minutes and attendance sheet.'; UPDATE Documents SET status = 'In Process' WHERE document_id = 1018;
+SET @current_user_id = 301, @action_remarks = 'Signed committee meeting records filed.'; UPDATE Documents SET status = 'Completed' WHERE document_id = 1018;
+SET @current_user_id = 301, @action_remarks = 'Endorsement filed in Cabinet 03, Drawer 2, Folder 001.'; UPDATE Documents SET location_id = 509 WHERE document_id = 1002;
+SET @current_user_id = NULL, @action_remarks = NULL;
 
 -- =====================================================================
 -- 6. FIVE SQL QUERIES  (screenshot each statement + output)
@@ -536,10 +528,11 @@ SELECT * FROM vw_document_tracking;
 SELECT tracking_number, title, status, storage_location, days_open
 FROM vw_document_tracking WHERE status <> 'Completed' ORDER BY days_open DESC;
 
--- STORED PROCEDURES: record a document, update its status, move its paper copy
-CALL sp_add_document(301, 'Request Letter for Repair of Streetlights in Purok 4', 403, 204, 'Incoming', 'Purok 4 Residents', '2026-11-26', 507);
-CALL sp_update_document_status(1021, 'In Process', 301, 'Request referred to the Infrastructure Committee for inspection.');
-CALL sp_move_document(1006, 508, 301, 'Health outreach request filed in Cabinet 03, Drawer 1, Folder 002.');
+-- STORED PROCEDURES: run these ONE AT A TIME in the SQL tab (remove the leading -- first).
+-- They are commented out so the file imports cleanly in phpMyAdmin.
+-- CALL sp_add_document(301, 'Request Letter for Repair of Streetlights in Purok 4', 403, 204, 'Incoming', 'Purok 4 Residents', '2026-11-26', 507);
+-- CALL sp_update_document_status(1021, 'In Process', 301, 'Request referred to the Infrastructure Committee for inspection.');
+-- CALL sp_move_document(1006, 508, 301, 'Health outreach request filed in Cabinet 03, Drawer 1, Folder 002.');
 
 -- TRIGGER: processing history was written automatically (status AND location changes)
 SELECT h.history_id, d.tracking_number, h.action_type,
@@ -560,7 +553,7 @@ ORDER BY h.document_id, h.history_id;
 -- CALL sp_update_document_status(1001, 'Pending', 301, 'test');    -- Completed cannot go back
 -- CALL sp_update_document_status(1006, 'In Process', 303, 'test'); -- Inactive account
 -- CALL sp_add_document(301, 'x', 401, NULL, 'Incoming', 'x', '2099-01-01', 501); -- future date
--- UPDATE Documents SET tracking_number = 'C1-999' WHERE document_id = 1001; -- permanent
+-- UPDATE Documents SET tracking_number = 'DOC-2026-999' WHERE document_id = 1001; -- permanent
 -- DELETE FROM Documents WHERE document_id = 1006;                  -- documents are never deleted
 -- DELETE FROM Users WHERE user_id = 301;                           -- user has records
 -- UPDATE Processing_History SET remarks = 'x' WHERE history_id = 5001;  -- history is locked
