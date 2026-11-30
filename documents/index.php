@@ -3,15 +3,7 @@ require_once dirname(__DIR__) . '/includes/auth.php';
 require_auth('../login.php');
 require __DIR__ . '/../includes/react-shell.php';
 
-$barangayName = 'BARANGAY SAN ROQUE';
-try {
-    $savedBarangayName = db()->query('SELECT barangay_name FROM Barangay_Profile WHERE profile_id = 1')->fetchColumn();
-    if (is_string($savedBarangayName) && $savedBarangayName !== '') {
-        $barangayName = $savedBarangayName;
-    }
-} catch (PDOException $exception) {
-    error_log('B-TRACK barangay name load error: ' . $exception->getMessage());
-}
+$barangayName = get_barangay_profile()['barangay_name'];
 
 $databaseError = '';
 $notice = pull_flash();

@@ -101,10 +101,21 @@
         const profileToggle = sidebar?.querySelector('[data-profile-toggle]');
         const profileEditor = sidebar?.querySelector('#sidebar-profile-editor');
         const profileBack = sidebar?.querySelector('[data-profile-back]');
+        const profileProvince = profileEditor?.querySelector('[name="province"]');
         const profileCity = profileEditor?.querySelector('[name="city_code"]');
         const profileBarangay = profileEditor?.querySelector('[name="barangay_code"]');
         const profileAddress = profileEditor?.querySelector('[name="office_address"]');
         if (profileCity && profileBarangay) {
+            profileProvince?.addEventListener('change', () => {
+                const province = profileProvince.value;
+                profileCity.value = '';
+                profileCity.disabled = !province;
+                profileCity.options[0].textContent = province ? 'Choose a city or municipality' : 'Choose a province first';
+                for (const option of [...profileCity.options].slice(1)) {
+                    option.hidden = option.disabled = option.dataset.province !== province;
+                }
+                profileCity.dispatchEvent(new Event('change'));
+            });
             profileBarangay.addEventListener('change', () => {
                 if (!profileAddress || !profileBarangay.value) return;
                 const city = profileCity.selectedOptions[0];
@@ -169,7 +180,7 @@
             sidebar.classList.add('is-editing-profile');
             profileToggle.setAttribute('aria-expanded', 'true');
             profileToggle.classList.add('is-active');
-            profileEditor.querySelector('input:not([type="hidden"])')?.focus();
+            profileProvince?.focus();
         };
 
         const hideProfileEditor = () => {

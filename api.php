@@ -19,8 +19,12 @@ try {
     $active->execute([current_user()['id']]);
     $accountStatus = $active->fetchColumn();
     if ($accountStatus === false) {
+        // A database reset can leave a valid-looking PHP session for a user
+        // that no longer exists. Clear it so the login page won't redirect
+        // back into the dashboard/API 401 loop.
+        logout_user();
         http_response_code(401);
-        echo json_encode(['message' => 'Your sign-in session is out of date. Sign in again.']);
+        echo json_encode(['message' => 'Your previous sign-in session is no longer valid. Sign in again.']);
         exit;
     }
     if ($accountStatus !== 'Active') {
@@ -48,15 +52,26 @@ try {
         echo json_encode(['document' => $document, 'history' => $history->fetchAll()]);
         exit;
     }
-    $profile = $db->query('SELECT barangay_name,location,office_address,contact_number FROM Barangay_Profile WHERE profile_id=1')->fetch();
+    $profile = get_barangay_profile();
+    $requestedPage = filter_var(query_value('page', '1'), FILTER_VALIDATE_INT);
+    $page = is_int($requestedPage) && $requestedPage > 0 ? $requestedPage : 1;
+    $documentPage = search_documents(
+        query_value('search'),
+        query_value('year'),
+        query_value('status'),
+        query_value('category'),
+        query_value('location_id'),
+        $page
+    );
     echo json_encode([
         'user' => current_user(), 'csrf' => csrf_token(), 'today' => date('Y-m-d'),
-        'documents' => search_documents(query_value('search'), query_value('year'), query_value('status'), query_value('category')),
+        'documents' => $documentPage['rows'],
+        'pagination' => $documentPage['pagination'],
         'years' => $db->query('SELECT DISTINCT YEAR(date_received) AS year FROM Documents ORDER BY year DESC')->fetchAll(PDO::FETCH_COLUMN),
         'status_counts' => $db->query("SELECT status, COUNT(*) AS total FROM Documents GROUP BY status")->fetchAll(PDO::FETCH_KEY_PAIR),
         'types' => $db->query('SELECT * FROM Document_Types ORDER BY type_id')->fetchAll(),
         'locations' => $db->query('SELECT * FROM Storage_Locations ORDER BY cabinet,drawer,folder')->fetchAll(),
-        'profile' => $profile ? $profile + barangay_profile_selection($profile) : null,
+        'profile' => $profile + barangay_profile_selection($profile),
         'notice' => pull_flash()
     ]);
 } catch (PDOException $error) {

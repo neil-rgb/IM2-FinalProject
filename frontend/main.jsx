@@ -23,10 +23,7 @@ import sorsogonLocations from "../includes/sorsogon-locations.json";
 
 const base = document.getElementById("btrack-app").dataset.base;
 const url = (path) => base + path;
-const barangayLocalities = {
-  ...Object.fromEntries(Object.entries(albayLocations.localities).map(([code, place]) => [code, { ...place, province: albayLocations.province }])),
-  ...Object.fromEntries(Object.entries(sorsogonLocations.localities).map(([code, place]) => [code, { ...place, province: sorsogonLocations.province }])),
-};
+const barangayProvinces = [albayLocations, sorsogonLocations];
 const storageCode = ({ cabinet, drawer, folder }) => {
   const part = (value, prefix, width = 1) => {
     const digits = String(value).match(/\d+/)?.[0];
@@ -202,10 +199,7 @@ function DocumentForm({ data, document, notify, onDone, onCancel }) {
             <select
               name={editing ? "category" : "type_id"}
               value={category}
-              onChange={(event) => {
-                setCategory(event.target.value);
-                setFolder("");
-              }}
+              onChange={(event) => setCategory(event.target.value)}
               required
             >
               <option value="">Choose category</option>
@@ -262,35 +256,21 @@ function DocumentForm({ data, document, notify, onDone, onCancel }) {
             <span>Original paper folder *</span>
             <select
               name="location_id"
-              disabled={!category}
+              disabled={data.locations.length === 0}
               required
               value={folder}
               onChange={(event) => setFolder(event.target.value)}
             >
-              <option value="">
-                {category ? "Choose folder" : "Choose a category first"}
-              </option>
-              {data.locations
-                .filter((location) => String(location.type_id) === category)
-                .map((location) => (
-                  <option
-                    key={location.location_id}
-                    value={location.location_id}
-                  >
-                    {storageCode(location)}
-                  </option>
-                ))}
+              <option value="">{data.locations.length ? "Choose folder" : "No storage folders available"}</option>
+              {data.locations.map((location) => (
+                <option
+                  key={location.location_id}
+                  value={location.location_id}
+                >
+                  {storageCode(location)}
+                </option>
+              ))}
             </select>
-          </label>
-          <label className="modal-field modal-field--wide document-entry-attachment">
-            <span>Soft copy · optional</span>
-            <input type="file" name="soft_copy" accept=".pdf,.jpg,.jpeg,.png" />
-            <small className="document-entry-hint">
-              PDF, JPG or PNG · up to 10 MB
-              {document?.soft_copy_name
-                ? ` · Current file: ${document.soft_copy_name}`
-                : ""}
-            </small>
           </label>
         </div>
         </section>
@@ -391,6 +371,7 @@ function Records({ data, list, notify }) {
                 const next = new URLSearchParams(params);
                 next.delete("id");
                 next.delete("from");
+                next.delete("page");
                 event.target.value ? next.set("category", event.target.value) : next.delete("category");
                 setParams(next, { replace: true });
               }}
@@ -404,22 +385,22 @@ function Records({ data, list, notify }) {
             </select>
           </label>
         )}
-        <span className="react-result-count" role="status">{docs.length} {docs.length === 1 ? "record" : "records"}</span>
+        <span className="react-result-count" role="status">{data.pagination.total} {data.pagination.total === 1 ? "record" : "records"}</span>
       </div>
       <div className="records-results" key={list ? "list" : "board"}>
         {docs.length === 0 && (
           <div className="list-state">
             <h3>
-              {data.documents.length
+              {data.pagination.total
                 ? "No matching records"
                 : "No documents recorded yet"}
             </h3>
             <p>
-              {data.documents.length
+              {data.pagination.total
                 ? "Adjust the search or clear your filters."
                 : "Record your first document to get started."}
             </p>
-            {data.documents.length > 0 && <button className="button button--secondary" type="button" onClick={() => setParams({})}>Clear search and filters</button>}
+            {data.pagination.total > 0 && <button className="button button--secondary" type="button" onClick={() => setParams({})}>Clear search and filters</button>}
           </div>
         )}
         {docs.length > 0 && (list ? (
@@ -462,6 +443,7 @@ function Records({ data, list, notify }) {
           </section>
         ))}
       </div>
+      <RecordPagination pagination={data.pagination} />
       {(adding || params.has("add")) && (
         <Popup title="Record document" onClose={close} kind="form">
           <DocumentForm
@@ -481,13 +463,7 @@ function RecordTable({ documents, showCategory = true }) {
   const params = new URLSearchParams(location.search);
   params.delete("id");
   params.delete("profile");
-  if (location.pathname.endsWith("/inventory.php")) {
-    params.set("from", "inventory");
-    params.set("inventory_location", params.get("location_id") || "");
-    params.delete("location_id");
-  } else {
-    params.set("from", "list");
-  }
+  params.set("from", "list");
   return (
     <div className="record-table-wrap document-list-wrap" role="region" aria-label="Document records" tabIndex={0}>
       <table className="record-table document-list-table">
@@ -523,6 +499,47 @@ function RecordTable({ documents, showCategory = true }) {
         </tbody>
       </table>
     </div>
+  );
+}
+
+function RecordPagination({ pagination, label = "records" }) {
+  const [params, setParams] = useSearchParams();
+  if (!pagination || pagination.total === 0) return null;
+
+  const goToPage = (page) => {
+    const next = new URLSearchParams(params);
+    if (page <= 1) next.delete("page");
+    else next.set("page", String(page));
+    setParams(next);
+  };
+
+  return (
+    <nav className="record-pagination" aria-label={`${label} pages`}>
+      <p aria-live="polite">
+        Showing {pagination.start}–{pagination.end} of {pagination.total} {label}
+      </p>
+      {pagination.total_pages > 1 && (
+        <div className="record-pagination-controls">
+          <button
+            className="button button--secondary"
+            type="button"
+            disabled={pagination.page <= 1}
+            onClick={() => goToPage(pagination.page - 1)}
+          >
+            Previous
+          </button>
+          <span>Page {pagination.page} of {pagination.total_pages}</span>
+          <button
+            className="button button--secondary"
+            type="button"
+            disabled={pagination.page >= pagination.total_pages}
+            onClick={() => goToPage(pagination.page + 1)}
+          >
+            Next
+          </button>
+        </div>
+      )}
+    </nav>
   );
 }
 
@@ -652,16 +669,6 @@ function Record({ data, notify, editing }) {
               <dd>{document.created_at}</dd>
             </div>
           </dl>
-          {document.soft_copy_name && (
-            <a
-              className="button button--secondary"
-              href={url(`documents/soft-copy.php?id=${id}`)}
-              target="_blank"
-              rel="noreferrer"
-            >
-              Open {document.soft_copy_name}
-            </a>
-          )}
         </section>
       </div>
       <section className="record-detail-panel react-history">
@@ -726,70 +733,6 @@ function Record({ data, notify, editing }) {
   );
 }
 
-function Inventory({ data }) {
-  const [params, setParams] = useSearchParams();
-  const selected = params.get("location_id") || "";
-  const folder = data.locations.find(
-    (row) => String(row.location_id) === selected,
-  );
-  const path = folder ? storageCode(folder) : "";
-  const docs = data.documents.filter((row) => String(row.location_id) === selected);
-  return (
-    <section className="inventory-page" aria-labelledby="inventory-page-title">
-      <header className="inventory-page-heading">
-        <h1 id="inventory-page-title">Folder inventory</h1>
-        <p>Check recorded documents against the original papers in a folder.</p>
-      </header>
-      <div className="inventory-controls">
-      <label className="modal-field react-inventory-select">
-        <span>Original paper folder</span>
-        <select
-          value={selected}
-          onChange={(event) => setParams(event.target.value ? { location_id: event.target.value } : {})}
-          aria-controls="inventory-results"
-        >
-          <option value="">Choose folder</option>
-          {data.types.map(type => (
-            <optgroup key={type.type_id} label={type.type_name}>
-              {data.locations.filter(row => String(row.type_id) === String(type.type_id)).map(row => (
-                <option key={row.location_id} value={row.location_id}>{storageCode(row)}</option>
-              ))}
-            </optgroup>
-          ))}
-        </select>
-      </label>
-      <button className="button button--primary inventory-print-button" disabled={!folder} onClick={() => window.print()}>
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" aria-hidden="true"><path d="M7 8V3h10v5M7 17H3V8h18v9h-4M7 14h10v7H7zM17 11h1" /></svg>
-        Print inventory
-      </button>
-      </div>
-      <div id="inventory-results" aria-live="polite">
-      {!folder ? (
-        <div className="inventory-empty-state">
-          <Icon name="folder" />
-          <h2>{selected ? "Folder not found" : "Choose a folder to get started"}</h2>
-          <p>Select a storage location to view its recorded documents.</p>
-        </div>
-      ) : (
-        <section className="react-inventory-results">
-          <header className="inventory-result-heading">
-            <div>
-              <h2>{path}</h2>
-              <p>Generated <time dateTime={data.today}>{data.today}</time></p>
-            </div>
-            <span role="status">{docs.length} {docs.length === 1 ? "record" : "records"}</span>
-          </header>
-          <p className="inventory-print-barangay">{data.profile?.barangay_name || "Barangay records"}</p>
-          {docs.length ? <RecordTable documents={docs} /> : (
-            <div className="inventory-empty-state"><h3>No records in this folder</h3><p>Choose another folder to continue checking the inventory.</p></div>
-          )}
-        </section>
-      )}
-      </div>
-    </section>
-  );
-}
-
 function Reports({ data }) {
   const [params, setParams] = useSearchParams();
   const selectedStatus = ["Pending", "In Process", "Completed"].includes(params.get("status"))
@@ -814,11 +757,11 @@ function Reports({ data }) {
           <h1 id="report-page-title">Document reports</h1>
           <p>Choose a processing report to preview or print.</p>
         </div>
-        {selectedStatus && rows.length > 0 && <button className="button button--primary report-print-button" type="button" onClick={() => window.print()}>Print {selectedStatus.toLowerCase()} report</button>}
+        {selectedStatus && rows.length > 0 && <button className="button button--primary report-print-button" type="button" onClick={() => window.print()}>Print this page</button>}
       </header>
 
       <p className="report-print-meta">
-        {data.profile?.barangay_name || "Barangay records"} · {selectedStatus} documents · Generated {printDate}
+        {data.profile?.barangay_name || "Barangay records"} · {selectedStatus ? `${selectedStatus} documents` : "documents"} · Generated {printDate}
       </p>
 
       <nav className="report-type-picker" aria-label="Choose a report">
@@ -851,7 +794,7 @@ function Reports({ data }) {
       ) : (
         <>
         <div className="report-selected-heading">
-          <div><h2>{selectedStatus} documents</h2><p>{rows.length} {rows.length === 1 ? "document" : "documents"} · sorted by date recorded, newest first</p></div>
+          <div><h2>{selectedStatus} documents</h2><p>{data.pagination.total} {data.pagination.total === 1 ? "document" : "documents"} · showing {data.pagination.start}–{data.pagination.end} · sorted by date recorded, newest first</p></div>
         </div>
         <div className="record-table-wrap report-table-wrap" role="region" aria-label={`${selectedStatus} document report`} tabIndex={0}>
           <table className="record-table report-table">
@@ -876,6 +819,7 @@ function Reports({ data }) {
             ))}</tbody>
           </table>
         </div>
+        <RecordPagination pagination={data.pagination} label={`${selectedStatus.toLowerCase()} documents`} />
         </>
       )}
     </section>
@@ -886,11 +830,16 @@ function Profile({ data, notify, onClose }) {
   const save = useSave(data, notify);
   const [cityCode, setCityCode] = useState(data.profile?.city_code || "");
   const [barangayCode, setBarangayCode] = useState(data.profile?.barangay_code || "");
-  const locality = barangayLocalities[cityCode];
-  const cityField = useRef(null);
+  const [province, setProvince] = useState(() =>
+    barangayProvinces.find(place => place.localities[cityCode])?.province || ""
+  );
+  const [officeAddress, setOfficeAddress] = useState(data.profile?.office_address || "");
+  const provinceField = useRef(null);
+  const provinceLocations = barangayProvinces.find(place => place.province === province)?.localities || {};
+  const locality = provinceLocations[cityCode];
 
   useEffect(() => {
-    cityField.current?.focus({ preventScroll: true });
+    provinceField.current?.focus({ preventScroll: true });
   }, []);
 
   return (
@@ -914,31 +863,42 @@ function Profile({ data, notify, onClose }) {
         <ErrorMessage error={save.error} />
         <fieldset className="sidebar-profile-fields" disabled={save.isPending}>
           <fieldset className="sidebar-profile-group">
-            <legend>
-              <span className="sidebar-profile-group-title">
-                Location <small><span className="sr-only">Province: </span>{locality?.province || "Choose a municipality"}</small>
-              </span>
-            </legend>
+            <legend>Location</legend>
+            <label className="sidebar-profile-field">
+              <span>Province <b aria-hidden="true">*</b></span>
+              <select ref={provinceField} name="province" value={province} required onChange={(event) => {
+                setProvince(event.target.value);
+                setCityCode("");
+                setBarangayCode("");
+              }}>
+                <option value="">Choose a province</option>
+                {barangayProvinces.map(place => <option key={place.province}>{place.province}</option>)}
+              </select>
+            </label>
             <label className="sidebar-profile-field">
               <span>City or municipality <b aria-hidden="true">*</b></span>
-              <select ref={cityField} name="city_code" value={cityCode} required onChange={(event) => {
+              <select name="city_code" value={cityCode} required disabled={!province} onChange={(event) => {
                 setCityCode(event.target.value);
                 setBarangayCode("");
               }}>
-                <option value="">Choose a city or municipality</option>
-                {[["city", "Cities"], ["municipality", "Municipalities"]].map(([kind, label]) => (
-                  <optgroup key={kind} label={label}>
-                    {Object.entries(barangayLocalities)
-                      .filter(([, place]) => place.kind === kind)
-                      .map(([code, place]) => <option key={code} value={code}>{place.name}</option>)}
-                  </optgroup>
-                ))}
+                <option value="">{province ? "Choose a city or municipality" : "Choose a province first"}</option>
+                {Object.entries(provinceLocations)
+                  .sort(([, first], [, second]) => first.name.localeCompare(second.name))
+                  .map(([code, place]) => <option key={code} value={code}>{place.name}</option>)}
               </select>
             </label>
             {locality && (
               <label className="sidebar-profile-field">
                 <span>Barangay <b aria-hidden="true">*</b></span>
-                <select name="barangay_code" value={barangayCode} required onChange={(event) => setBarangayCode(event.target.value)}>
+                <select name="barangay_code" value={barangayCode} required onChange={(event) => {
+                  const code = event.target.value;
+                  setBarangayCode(code);
+                  const name = locality.barangays[code];
+                  if (name) {
+                    const barangay = name.replace(/^(?:barangay|bgy\.?)\s+/i, "");
+                    setOfficeAddress(`Barangay ${barangay}, ${locality.name}, ${province}, Philippines`);
+                  }
+                }}>
                   <option value="">Choose a barangay</option>
                   {Object.entries(locality.barangays).map(([code, name]) => (
                     <option key={code} value={code}>{name}</option>
@@ -951,11 +911,7 @@ function Profile({ data, notify, onClose }) {
             <legend>Office details</legend>
             <label className="sidebar-profile-field">
               <span>Office address <b aria-hidden="true">*</b></span>
-              <textarea name="office_address" defaultValue={data.profile?.office_address || ""} placeholder="Street, purok, or landmark" maxLength={255} rows={2} required />
-            </label>
-            <label className="sidebar-profile-field">
-              <span>Contact number <b aria-hidden="true">*</b></span>
-              <input name="contact_number" type="tel" autoComplete="tel" defaultValue={data.profile?.contact_number || ""} maxLength={40} required />
+              <textarea name="office_address" value={officeAddress} onChange={(event) => setOfficeAddress(event.target.value)} placeholder="Street, purok, or landmark" maxLength={255} rows={2} required />
             </label>
           </fieldset>
           <div className="form-actions">
@@ -1056,6 +1012,7 @@ function App() {
     const next = new URLSearchParams(params);
     next.delete("id");
     next.delete("from");
+    next.delete("page");
     value ? next.set(name, value) : next.delete(name);
     const destination =
       location.pathname === "/dashboard.php"
@@ -1068,7 +1025,6 @@ function App() {
     "/documents/index.php": "All records",
     "/documents/view.php": "Record details",
     "/documents/edit.php": "Edit details",
-    "/documents/inventory.php": "Folder inventory",
     "/reports/index.php": "Reports",
   };
   const closeProfile = () => {
@@ -1091,15 +1047,13 @@ function App() {
     next.delete("profile");
     next.delete("id");
     next.delete("from");
+    next.delete("page");
     const destination = location.pathname === "/dashboard.php" ? "/dashboard.php" : "/documents/index.php";
     navigate(`${destination}${next.size ? `?${next}` : ""}`);
   };
   const breadcrumbs = [{ label: "Overview", to: "/dashboard.php" }];
   if (currentRecord && params.get("from") === "list") {
     breadcrumbs.push({ label: "All records", to: "/documents/index.php" });
-  }
-  if (currentRecord && params.get("from") === "inventory") {
-    breadcrumbs.push({ label: "Folder inventory", to: `/documents/inventory.php?location_id=${params.get("inventory_location") || ""}` });
   }
   if (currentRecord) breadcrumbs.push({ label: currentRecord.tracking, to: `/documents/view.php?${params}` });
   if (location.pathname !== "/dashboard.php") breadcrumbs.push({ label: pageNames[location.pathname] || "Records" });
@@ -1217,10 +1171,6 @@ function App() {
                 <Icon name="record" />
                 All records
               </Link>
-              <Link className="nav-link" to="/documents/inventory.php">
-                <Icon name="folder" />
-                Folder inventory
-              </Link>
               <Link className="nav-link" to="/reports/index.php">
                 <Icon name="reports" />
                 Reports
@@ -1313,10 +1263,6 @@ function App() {
                   element={<Record data={data} notify={setNotice} editing />}
                 />
                 <Route
-                  path="/documents/inventory.php"
-                  element={<Inventory data={data} />}
-                />
-                <Route
                   path="/reports/index.php"
                   element={<Reports data={data} />}
                 />
@@ -1345,42 +1291,34 @@ function App() {
 
 function Auth() {
   const location = useLocation();
-  const navigate = useNavigate();
-  const registering = location.pathname.endsWith("/register.php");
+  const registrationClosed = new URLSearchParams(location.search).get("notice") === "registration-closed";
   const token = useQuery({
     queryKey: ["auth-token"],
     queryFn: () => request("api.php?auth=1"),
   });
   const [visible, setVisible] = useState(false);
-  const [confirmVisible, setConfirmVisible] = useState(false);
   const [attempted, setAttempted] = useState(false);
-  const [notice, setNotice] = useState("");
+  const notice = registrationClosed
+    ? "Account creation is disabled. Contact the system administrator for an account."
+    : "";
   const save = useMutation({
     mutationFn: async (body) => {
       body.set("_token", token.data.csrf);
-      const result = await request(registering ? "register.php" : "login.php", {
+      const result = await request("login.php", {
         method: "POST",
         body,
         headers: { "X-BTRACK-React": "1" },
       });
       if (!result.ok)
-        throw new Error(result.message || "Check your details and try again.");
+        throw new Error(result.message || "Check your sign-in details and try again.");
       return result;
     },
   });
   const submit = async (event) => {
     event.preventDefault();
     try {
-      const result = await save.mutateAsync(new FormData(event.currentTarget));
-      if (registering) {
-        setNotice(
-          result.notice?.message || "Account created. Sign in to continue.",
-        );
-        save.reset();
-        navigate("/login.php");
-      } else {
-        window.location.assign(url("dashboard.php"));
-      }
+      await save.mutateAsync(new FormData(event.currentTarget));
+      window.location.assign(url("dashboard.php"));
     } catch {
       /* Keep the entered details available for correction. */
     }
@@ -1396,29 +1334,18 @@ function Auth() {
         </header>
         <div className="login-content">
           <div className="intro">
-            <h1 id="auth-title">{registering ? "Create account" : "Sign in to continue"}</h1>
+            <h1 id="auth-title">Sign in to continue</h1>
           </div>
-          {notice && <p className="notice notice--success" role="status">{notice}</p>}
+          {notice && <p className="notice notice--warning" role="status">{notice}</p>}
           <ErrorMessage error={token.error || save.error} />
           <form
             className={`login-form${attempted ? " auth-submitted" : ""}`}
-            id={registering ? "register-form" : "login-form"}
+            id="login-form"
             key={location.pathname}
             onSubmit={submit}
             onInvalid={() => setAttempted(true)}
           >
             <fieldset disabled={!token.data || save.isPending}>
-              {registering && (
-                <label className="field">
-                  <span>Full name <span className="auth-required">*</span></span>
-                  <input
-                    name="full_name"
-                    autoComplete="name"
-                    required
-                    maxLength={100}
-                  />
-                </label>
-              )}
               <label className="field">
                 <span>Username <span className="auth-required">*</span></span>
                 <input
@@ -1436,12 +1363,8 @@ function Auth() {
                     id="password"
                     name="password"
                     type={visible ? "text" : "password"}
-                    autoComplete={
-                      registering ? "new-password" : "current-password"
-                    }
+                    autoComplete="current-password"
                     required
-                    minLength={registering ? 8 : undefined}
-                    aria-describedby={registering ? "password-hint" : undefined}
                   />
                   <button
                     type="button"
@@ -1455,46 +1378,12 @@ function Auth() {
                     </svg>
                   </button>
                 </div>
-                {registering && <small id="password-hint">At least 8 characters.</small>}
               </div>
-              {registering && (
-                <div className="field">
-                  <label htmlFor="confirm-password">Confirm password <span className="auth-required">*</span></label>
-                  <div className="react-password">
-                  <input
-                    id="confirm-password"
-                    name="confirm_password"
-                    type={confirmVisible ? "text" : "password"}
-                    autoComplete="new-password"
-                    required
-                  />
-                  <button type="button" aria-label={confirmVisible ? "Hide confirmed password" : "Show confirmed password"} aria-pressed={confirmVisible} onClick={() => setConfirmVisible(!confirmVisible)}>
-                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z" /><circle cx="12" cy="12" r="3" /></svg>
-                  </button>
-                  </div>
-                </div>
-              )}
               <p className="react-auth-link">
-                {registering ? "Already registered? " : "New to B-TRACK? "}
-                <Link
-                  to={registering ? "/login.php" : "/register.php"}
-                  onClick={() => {
-                    save.reset();
-                    setNotice("");
-                    setVisible(false);
-                    setConfirmVisible(false);
-                    setAttempted(false);
-                  }}
-                >
-                  {registering ? "Sign in" : "Create account"}
-                </Link>
+                Contact the system administrator to request an account.
               </p>
               <button className="submit-button" type="submit">
-                {save.isPending
-                  ? "Please wait…"
-                  : registering
-                    ? "Create account"
-                    : "Enter system"}
+                {save.isPending ? "Please wait…" : "Enter system"}
               </button>
             </fieldset>
           </form>

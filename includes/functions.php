@@ -51,6 +51,46 @@ function query_value(string $key, string $default = ''): string
     return is_string($value) ? trim($value) : $default;
 }
 
+/** Load website branding outside MySQL so it stays out of the project database. */
+function get_barangay_profile(): array
+{
+    $defaults = [
+        'barangay_name' => 'BARANGAY SAN ROQUE',
+        'location' => 'Santo Domingo, Albay, Philippines',
+        'office_address' => '',
+    ];
+    $profilePath = (defined('BASE_PATH') ? BASE_PATH : dirname(__DIR__)) . '/config/barangay-profile.local.php';
+    if (!is_file($profilePath)) {
+        return $defaults;
+    }
+
+    $profile = require $profilePath;
+    if (!is_array($profile)) {
+        return $defaults;
+    }
+
+    foreach ($defaults as $field => $default) {
+        $defaults[$field] = is_string($profile[$field] ?? null) ? $profile[$field] : $default;
+    }
+
+    return $defaults;
+}
+
+/** Save website branding to a local PHP config file, separate from MySQL. */
+function save_barangay_profile(array $profile): void
+{
+    $profilePath = (defined('BASE_PATH') ? BASE_PATH : dirname(__DIR__)) . '/config/barangay-profile.local.php';
+    $safeProfile = [
+        'barangay_name' => trim((string) ($profile['barangay_name'] ?? '')),
+        'location' => trim((string) ($profile['location'] ?? '')),
+        'office_address' => trim((string) ($profile['office_address'] ?? '')),
+    ];
+    $contents = "<?php\nreturn " . var_export($safeProfile, true) . ";\n";
+    if (file_put_contents($profilePath, $contents, LOCK_EX) === false) {
+        throw new RuntimeException('Could not write the website profile settings file.');
+    }
+}
+
 /** Read the supported document list filters for the results and sidebar. */
 function document_list_filters(): array
 {
@@ -76,7 +116,7 @@ function document_list_filters(): array
 /** Carry the filters and originating view through document navigation. */
 function document_browse_query(): array
 {
-    $query = array_filter(array_intersect_key($_GET, array_flip(['search', 'year', 'status'])), 'is_string');
+    $query = array_filter(array_intersect_key($_GET, array_flip(['search', 'year', 'status', 'category', 'page'])), 'is_string');
 
     $origin = query_value('from');
 
@@ -206,8 +246,15 @@ function fetch_documents(): array
     return db()->query($sql)->fetchAll();
 }
 
-function search_documents(string $search = '', string $year = '', string $status = '', string $category = ''): array
-{
+function search_documents(
+    string $search = '',
+    string $year = '',
+    string $status = '',
+    string $category = '',
+    string $locationId = '',
+    int $page = 1,
+    int $perPage = 50
+): array {
     $where = [];
     $params = [];
     if ($search !== '') {
@@ -227,9 +274,28 @@ function search_documents(string $search = '', string $year = '', string $status
         $where[] = 't.type_name = :category';
         $params['category'] = $category;
     }
-    $sql = str_replace('ORDER BY d.created_at DESC, d.document_id DESC',
-        ($where ? 'WHERE ' . implode(' AND ', $where) . "\n        " : '') . 'ORDER BY d.created_at DESC, d.document_id DESC LIMIT 500',
-        <<<'SQL'
+    if (ctype_digit($locationId) && (int) $locationId > 0) {
+        $where[] = 'd.location_id = :location_id';
+        $params['location_id'] = (int) $locationId;
+    }
+
+    $filterSql = $where ? ' WHERE ' . implode(' AND ', $where) : '';
+    $connection = db();
+    $countQuery = $connection->prepare(
+        'SELECT COUNT(*) FROM Documents d JOIN Document_Types t ON t.type_id = d.type_id' . $filterSql
+    );
+    foreach ($params as $name => $value) {
+        $countQuery->bindValue(':' . $name, $value, is_int($value) ? PDO::PARAM_INT : PDO::PARAM_STR);
+    }
+    $countQuery->execute();
+    $total = (int) $countQuery->fetchColumn();
+
+    $perPage = min(100, max(1, $perPage));
+    $totalPages = max(1, (int) ceil($total / $perPage));
+    $page = min($totalPages, max(1, $page));
+    $offset = ($page - 1) * $perPage;
+
+    $sql = <<<'SQL'
         SELECT d.document_id AS id, d.location_id, d.tracking_number AS tracking, d.title,
                t.type_name AS category, d.direction, d.sender_recipient AS party_name,
                d.date_received AS recorded, d.status,
@@ -239,10 +305,25 @@ function search_documents(string $search = '', string $year = '', string $status
         JOIN Document_Types t ON t.type_id = d.type_id
         JOIN Storage_Locations l ON l.location_id = d.location_id
         JOIN Users u ON u.user_id = d.recorded_by
-        ORDER BY d.created_at DESC, d.document_id DESC
-        SQL
-    );
-    $statement = db()->prepare($sql);
-    $statement->execute($params);
-    return $statement->fetchAll();
+        SQL;
+    $sql .= $filterSql . ' ORDER BY d.created_at DESC, d.document_id DESC LIMIT :limit OFFSET :offset';
+    $statement = $connection->prepare($sql);
+    foreach ($params as $name => $value) {
+        $statement->bindValue(':' . $name, $value, is_int($value) ? PDO::PARAM_INT : PDO::PARAM_STR);
+    }
+    $statement->bindValue(':limit', $perPage, PDO::PARAM_INT);
+    $statement->bindValue(':offset', $offset, PDO::PARAM_INT);
+    $statement->execute();
+
+    return [
+        'rows' => $statement->fetchAll(),
+        'pagination' => [
+            'page' => $page,
+            'per_page' => $perPage,
+            'total' => $total,
+            'total_pages' => $totalPages,
+            'start' => $total === 0 ? 0 : $offset + 1,
+            'end' => min($offset + $perPage, $total),
+        ],
+    ];
 }

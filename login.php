@@ -70,6 +70,11 @@ $notices = [
         'title' => 'Session closed',
         'message' => 'You have been signed out successfully.',
     ],
+    'registration-closed' => [
+        'type' => 'warning',
+        'title' => 'Account creation is restricted',
+        'message' => 'Contact the system administrator to request a secretary account.',
+    ],
 ];
 
 $notice = pull_flash() ?? ($notices[$noticeKey] ?? null);

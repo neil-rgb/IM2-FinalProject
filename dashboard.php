@@ -5,25 +5,8 @@ require __DIR__ . '/includes/react-shell.php';
 require_once __DIR__ . '/includes/barangay-location.php';
 
 $activeUser = current_user();
-$profileValues = [
-    'barangay_name' => '',
-    'location' => '',
-    'office_address' => '',
-];
-$barangayName = 'BARANGAY SAN ROQUE';
-try {
-    $savedProfile = db()->query('SELECT barangay_name, location, office_address FROM Barangay_Profile WHERE profile_id = 1')->fetch();
-    if (is_array($savedProfile)) {
-        foreach (array_keys($profileValues) as $field) {
-            $profileValues[$field] = (string) ($savedProfile[$field] ?? '');
-        }
-        if ($profileValues['barangay_name'] !== '') {
-            $barangayName = $profileValues['barangay_name'];
-        }
-    }
-} catch (PDOException $exception) {
-    error_log('B-TRACK barangay profile load error: ' . $exception->getMessage());
-}
+$profileValues = get_barangay_profile();
+$barangayName = $profileValues['barangay_name'];
 $profileErrors = [];
 $localities = barangay_localities();
 $profileSelection = barangay_profile_selection($profileValues);
@@ -68,26 +51,12 @@ if (is_post_request() && post_value('_action') === 'save_barangay_profile') {
 
     if ($profileErrors === []) {
         try {
-            $statement = db()->prepare(
-                "INSERT INTO Barangay_Profile (profile_id, barangay_name, location, office_address, contact_number, updated_by)
-                 VALUES (1, ?, ?, ?, '', ?)
-                 ON DUPLICATE KEY UPDATE
-                    barangay_name = VALUES(barangay_name),
-                    location = VALUES(location),
-                    office_address = VALUES(office_address),
-                    updated_by = VALUES(updated_by)"
-            );
-            $statement->execute([
-                $profileValues['barangay_name'],
-                $profileValues['location'],
-                $profileValues['office_address'],
-                (int) ($activeUser['id'] ?? 0),
-            ]);
+            save_barangay_profile($profileValues);
             flash('success', 'Barangay profile saved', 'The barangay details have been updated.');
             redirect('dashboard.php?profile=1');
-        } catch (PDOException $exception) {
+        } catch (RuntimeException $exception) {
             error_log('B-TRACK barangay profile save error: ' . $exception->getMessage());
-            $profileErrors['_form'] = 'Could not save the barangay profile. Check the database connection and try again.';
+            $profileErrors['_form'] = 'Could not save website profile settings. Check write access to the config folder and try again.';
         }
     }
 }
@@ -375,17 +344,23 @@ $breadcrumbItems = [['Overview']];
                         <?= csrf_field() ?>
                         <input type="hidden" name="_action" value="save_barangay_profile">
 
+                        <?php $profileProvince = $localities[$profileSelection['city_code']]['province'] ?? ''; ?>
+                        <label class="sidebar-profile-field" for="profile-province">
+                            <span>Province <b>*</b></span>
+                            <select id="profile-province" name="province" required>
+                                <option value="">Choose a province</option>
+                                <?php foreach (['Albay', 'Sorsogon'] as $province): ?>
+                                    <option value="<?= e($province) ?>"<?= $profileProvince === $province ? ' selected' : '' ?>><?= e($province) ?></option>
+                                <?php endforeach; ?>
+                            </select>
+                        </label>
+
                         <label class="sidebar-profile-field" for="profile-city_code">
                             <span>City or municipality <b>*</b></span>
-                            <select id="profile-city_code" name="city_code" required aria-invalid="<?= isset($profileErrors['city_code']) ? 'true' : 'false' ?>">
-                                <option value="">Choose a city or municipality</option>
-                                <?php foreach (['Albay', 'Sorsogon'] as $province): ?>
-                                    <optgroup label="<?= e($province) ?>">
-                                        <?php foreach ($localities as $code => $place): ?>
-                                            <?php if ($place['province'] !== $province) continue; ?>
-                                            <option value="<?= e($code) ?>" data-province="<?= e($place['province']) ?>" data-barangay-options="<?= e(json_encode($place['barangays'], JSON_THROW_ON_ERROR)) ?>"<?= $profileSelection['city_code'] === $code ? ' selected' : '' ?>><?= e($place['name']) ?></option>
-                                        <?php endforeach; ?>
-                                    </optgroup>
+                            <select id="profile-city_code" name="city_code" required<?= $profileProvince === '' ? ' disabled' : '' ?> aria-invalid="<?= isset($profileErrors['city_code']) ? 'true' : 'false' ?>">
+                                <option value=""><?= $profileProvince === '' ? 'Choose a province first' : 'Choose a city or municipality' ?></option>
+                                <?php foreach ($localities as $code => $place): ?>
+                                    <option value="<?= e($code) ?>" data-province="<?= e($place['province']) ?>" data-barangay-options="<?= e(json_encode($place['barangays'], JSON_THROW_ON_ERROR)) ?>"<?= $profileSelection['city_code'] === $code ? ' selected' : '' ?><?= $place['province'] !== $profileProvince ? ' hidden disabled' : '' ?>><?= e($place['name']) ?></option>
                                 <?php endforeach; ?>
                             </select>
                             <?php if (isset($profileErrors['city_code'])): ?><small><?= e($profileErrors['city_code']) ?></small><?php endif; ?>
@@ -550,7 +525,7 @@ $breadcrumbItems = [['Overview']];
                         </div>
                     <?php endif; ?>
 
-                    <form class="modal-document-form" action="dashboard.php?add=1" method="post" enctype="multipart/form-data" data-document-form>
+                    <form class="modal-document-form" action="dashboard.php?add=1" method="post" data-document-form>
                         <?= csrf_field() ?>
                         <input type="hidden" name="_action" value="create_document">
 

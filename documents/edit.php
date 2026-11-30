@@ -155,7 +155,7 @@ $breadcrumbItems[] = ['Edit details'];
                             </div>
                         <?php endif; ?>
 
-                        <form class="edit-document-form" action="update.php?<?= e(http_build_query(['id' => $document['id']] + $browseQuery)) ?>" method="post" enctype="multipart/form-data" data-document-form>
+                        <form class="edit-document-form" action="update.php?<?= e(http_build_query(['id' => $document['id']] + $browseQuery)) ?>" method="post" data-document-form>
                             <?= csrf_field() ?>
                             <input type="hidden" name="document_id" value="<?= e($document['id']) ?>">
 

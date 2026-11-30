@@ -1,5 +1,6 @@
 <?php
 declare(strict_types=1);
 
-header('Location: index.php', true, 302);
-exit;
+require_once dirname(__DIR__) . '/includes/auth.php';
+require_auth('../login.php');
+redirect('index.php');
