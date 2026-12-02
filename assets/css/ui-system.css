@@ -123,18 +123,19 @@
 .records-workspace .folder-picker-trigger { display: flex; align-items: center; justify-content: space-between; gap: 1rem; width: 100%; min-height: var(--field-height); padding: var(--space-2) var(--space-3); border: 1px solid var(--rule); border-radius: var(--control-radius); background: var(--paper); color: var(--ink); font: inherit; text-align: left; cursor: pointer; }
 .folder-picker-trigger svg { flex: none; width: 1rem; height: 1rem; }
 .folder-picker-trigger:focus-visible, .folder-picker-option:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
-.folder-picker-options { position: absolute; bottom: calc(100% + 0.25rem); inset-inline: 0; z-index: 5; height: min(27rem, 65dvh); box-sizing: border-box; overflow-y: auto; overscroll-behavior: contain; border: 1px solid var(--rule); border-radius: var(--control-radius); background: var(--paper); padding: 0.4rem; }
+.folder-picker-options { position: absolute; bottom: calc(100% + 0.25rem); inset-inline: 0; z-index: 5; height: min(22rem, 58dvh); box-sizing: border-box; overflow-y: auto; overscroll-behavior: contain; border: 1px solid var(--rule); border-radius: var(--control-radius); background: var(--paper); padding: var(--space-3); }
 .folder-picker-options::-webkit-scrollbar { width: 10px; background: var(--paper); }
 .folder-picker-options::-webkit-scrollbar-track { background: var(--paper); border-radius: var(--control-radius); }
 .folder-picker-options::-webkit-scrollbar-thumb { background: #92928e; border: 3px solid var(--paper); border-radius: 999px; }
 .folder-picker-options::-webkit-scrollbar-button { display: none; }
-.folder-picker-group { padding: 0.45rem 0.4rem; }
+.folder-picker-group { padding: var(--space-2) 0 0; }
 .folder-picker-cabinets h3 { margin: 0; padding: 0.65rem; font-size: var(--font-body); font-weight: 600; }
 .folder-picker-cabinet, .folder-picker-back { border: 0; border-radius: var(--control-radius); background: transparent; color: var(--ink); font: inherit; text-align: left; cursor: pointer; }
 .folder-picker-cabinet { display: flex; justify-content: space-between; align-items: center; width: 100%; min-height: 2.75rem; padding: 0.6rem 0.75rem; }
 .folder-picker-cabinet span { font-size: 1.25em; color: var(--muted-ink); }
 .folder-picker-back { padding: 0.5rem 0.6rem; color: var(--muted-ink); }
-.folder-picker-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; }
+.folder-picker-toolbar { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-2) var(--space-4); padding-bottom: var(--space-2); border-bottom: 1px solid var(--surface-rule); }
+.folder-picker-toolbar h3 { margin: 0; color: var(--ink); font-size: var(--font-body); font-weight: 600; }
 .folder-picker-add { border: 0; border-radius: var(--control-radius); padding: 0.5rem 0.6rem; background: var(--lane-surface); color: var(--ink); font: inherit; cursor: pointer; }
 .folder-picker-add:hover { background: var(--control-fill); }
 .folder-picker-create { margin: 0.75rem 0; }
@@ -150,9 +151,9 @@
 .folder-picker-cabinet:focus-visible, .folder-picker-back:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
 .folder-picker-group + .folder-picker-group { border-top: 1px solid var(--surface-rule); }
 .folder-picker-group h3 { margin: 0 0 0.35rem; padding: 0.2rem; font-size: var(--font-body); font-weight: 600; }
-.folder-picker-drawer-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.5rem; }
+.folder-picker-drawer-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-3); }
 .folder-picker-drawer { min-width: 0; padding: 0.25rem 0; }
-.folder-picker-drawer h4 { margin: 0; padding: 0.6rem 0.2rem; color: var(--muted-ink); font-size: var(--font-small); font-weight: 600; }
+.folder-picker-drawer h4 { margin: 0 0 var(--space-2); padding: 0 var(--space-1); color: var(--muted-ink); font-size: var(--font-small); font-weight: 600; }
 .folder-picker-drawer-folders { display: flex; flex-direction: column; gap: 0.4rem; }
 .folder-picker-add-slot { width: 100%; min-height: 2.75rem; padding: 0.5rem; border: 1px dashed var(--rule); border-radius: var(--control-radius); background: transparent; color: var(--muted-ink); font: inherit; font-size: var(--font-small); text-align: center; cursor: pointer; }
 .folder-picker-add-slot:hover:not(:disabled) { background: var(--lane-surface); color: var(--ink); }
@@ -160,7 +161,7 @@
 .folder-picker-add-slot[aria-disabled="true"] { opacity: 0.6; cursor: not-allowed; }
 .folder-picker-create-error { margin: 0.5rem; color: var(--error); font-size: var(--font-small); }
 .folder-picker-notice { margin: 0.3rem 0 0.6rem; padding: 0.55rem 0.65rem; border-radius: var(--control-radius); background: var(--lane-surface); color: var(--ink); font-size: var(--font-small); }
-.folder-picker-option { display: flex; flex-direction: column; align-items: flex-start; gap: 0.15rem; width: 100%; min-width: 0; min-height: 2.75rem; padding: 0.45rem 0.65rem; border: 1px solid var(--surface-rule); border-radius: var(--control-radius); background: var(--lane-surface); color: var(--ink); text-align: left; font: inherit; cursor: pointer; }
+.folder-picker-option { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-1); width: 100%; min-width: 0; min-height: 3.5rem; padding: var(--space-2) var(--space-3); border: 1px solid var(--surface-rule); border-radius: var(--control-radius); background: var(--lane-surface); color: var(--ink); text-align: left; font: inherit; cursor: pointer; }
 .folder-picker-option span:last-child { color: var(--muted-ink); font-size: 0.75em; }
 .folder-picker-option:hover:not(:disabled) { background: var(--control-fill); }
 .folder-picker-option:disabled { color: var(--muted-ink); cursor: not-allowed; opacity: 0.65; }

@@ -2,7 +2,7 @@
     <span>Responsible committee (Optional)</span>
     <input name="committee_name" type="text" maxlength="100" list="committee-suggestions" data-folder-committee value="<?= e($formValues['committee_name'] ?? '') ?>">
     <datalist id="committee-suggestions"><?php foreach ($committees as $committee): ?><option value="<?= e(committee_label($committee['committee_name'])) ?>" data-id="<?= e($committee['committee_id']) ?>" data-raw-name="<?= e($committee['committee_name']) ?>"><?php endforeach; ?></datalist>
-    <small>Leave blank if no committee is assigned.</small>
+    <small class="modal-field__hint">Leave blank if no committee is assigned.</small>
     <?php if (isset($formErrors['committee_name'])): ?><small><?= e($formErrors['committee_name']) ?></small><?php endif; ?>
 </label>
 <div class="modal-field">

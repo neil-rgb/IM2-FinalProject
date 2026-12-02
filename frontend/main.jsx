@@ -291,7 +291,7 @@ function DocumentForm({ data, document, notify, onDone, onCancel }) {
             <span>Responsible committee (Optional)</span>
             <input name="committee_name" maxLength={100} list="committee-suggestions" value={committee} onChange={(event) => setCommittee(event.target.value)} autoComplete="off" />
             <datalist id="committee-suggestions">{data.committees.map((item) => <option key={item.committee_id} value={item.label} />)}</datalist>
-            <small>Leave blank if no committee is assigned.</small>
+            <small className="modal-field__hint">Leave blank if no committee is assigned.</small>
           </label>
           <div className="modal-field modal-field--wide document-entry-location">
             <span id="folder-location-label">Original paper folder *</span>
@@ -306,10 +306,9 @@ function DocumentForm({ data, document, notify, onDone, onCancel }) {
               </button>
               {folderOpen && <div id="folder-picker-options" className="folder-picker-options" aria-label="Available folders">
                 {!pickerCabinet ? <div className="folder-picker-cabinets"><h3>Choose a cabinet</h3>{[...folderGroups.keys()].map((group) => <button type="button" className="folder-picker-cabinet" key={group} onClick={() => setPickerCabinet(group)}>{group}<span aria-hidden="true">›</span></button>)}</div> : <>
-                <div className="folder-picker-toolbar"><button type="button" className="folder-picker-back" onClick={() => { setPickerCabinet(""); setFolderNotice(""); addFolder.reset(); }}>‹ &nbsp; All cabinets</button></div>
+                <div className="folder-picker-toolbar"><button type="button" className="folder-picker-back" onClick={() => { setPickerCabinet(""); setFolderNotice(""); addFolder.reset(); }}>‹ &nbsp; All cabinets</button><h3>{pickerCabinet}</h3></div>
                 {[...folderGroups].filter(([group]) => group === pickerCabinet).map(([group, locations]) => <section key={group} className="folder-picker-group" aria-label={group}>
-                  <h3>{group}</h3>
-                  <span className="sr-only" role="status">{folderNotice}</span>
+                  {folderNotice && <p className="folder-picker-notice" role="status">{folderNotice}</p>}
                   {addFolder.error && <p className="folder-picker-create-error" role="alert">{addFolder.error.message}</p>}
                   <div className="folder-picker-drawer-grid">
                   {[...new Set(locations.map((location) => location.drawer))].map((drawer) => <div className="folder-picker-drawer" key={drawer}>
