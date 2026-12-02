@@ -202,12 +202,15 @@
 @media (max-width: 36rem) {
     .document-record-page .record-detail-columns .record-detail-group dl > div { grid-template-columns: minmax(0, 1fr); }
 }
-.board-drawer { width: 100%; display: grid; justify-items: center; gap: 0.85rem; padding: 1rem 0.8rem; border: 1px solid #b9b19e; border-top: 5px solid #a89e88; border-radius: 0.35rem; background: #e7ddc8; color: var(--ink); cursor: pointer; font: inherit; text-align: center; }
-.board-drawer:hover { background: #ded2ba; }
+.board-drawer { width: 100%; min-height: 5.25rem; display: grid; grid-template-rows: auto 1fr; justify-items: center; gap: 0.55rem; padding: 0.65rem 0.75rem 0.6rem; border: 1px solid #b9b19e; border-radius: 0.35rem; background: #e7ddc8; color: var(--ink); cursor: pointer; font: inherit; text-align: left; transition: background-color var(--motion-fast), border-color var(--motion-fast); }
+.board-drawer:hover { border-color: #9c927d; background: #ded2ba; }
 .board-drawer:focus-visible, .board-folder-row:focus-visible, .board-document-row:focus-visible, .board-folder-back:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
-.board-drawer-handle { width: 2.5rem; height: 0.55rem; border: 2px solid #817b6b; border-radius: 1rem; background: #c8beab; }
-.board-drawer-label { display: grid; gap: 0.15rem; width: 100%; padding: 0.5rem; border: 1px solid #c4bcad; border-radius: 0.2rem; background: var(--paper); }
-.board-drawer-label small, .board-drawer-contents small { color: var(--muted-ink); font-size: var(--font-small); }
+.board-drawer-handle { position: relative; display: block; width: 2.25rem; height: 0.45rem; border: 1px solid #625d51; border-radius: 1rem; background: #c8beab; }
+.board-drawer-handle::after { position: absolute; inset: 50% 0.55rem auto; height: 1px; background: var(--folder); content: ""; transform: translateY(-50%); }
+.board-drawer-label { display: grid; align-content: center; justify-items: center; gap: 0.15rem; width: 100%; min-width: 0; text-align: center; }
+.board-drawer-label strong { font-size: var(--font-body); font-weight: 600; }
+.board-drawer-label small, .board-drawer-contents small { display: inline-flex; align-items: baseline; justify-content: center; gap: 0.25rem; color: var(--muted-ink); font-size: var(--font-small); white-space: nowrap; }
+.board-drawer-count { color: var(--ink); font-variant-numeric: tabular-nums; }
 .board-drawer-contents { margin-top: 0.45rem; padding: 0.6rem; border-radius: var(--control-radius); background: var(--paper); }
 .board-drawer-contents h4 { margin: 0 0 0.4rem; font-size: var(--font-small); }
 .board-drawer-contents p { margin: 0.4rem 0; font-size: var(--font-small); color: var(--muted-ink); }

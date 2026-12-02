@@ -354,7 +354,7 @@ function DocumentForm({ data, document, notify, onDone, onCancel }) {
 function BoardDrawer({ drawer, folders, onOpen }) {
   return <div className="board-drawer-group"><button type="button" className="board-drawer" onClick={onOpen}>
     <span className="board-drawer-handle" aria-hidden="true" />
-    <span className="board-drawer-label"><strong>{drawer}</strong><small>{quantity(folders.length, 'folder')}</small></span>
+    <span className="board-drawer-label"><strong>{drawer}</strong><small><span className="board-drawer-count">{folders.length}</span>{folders.length === 1 ? 'folder' : 'folders'}</small></span>
   </button></div>;
 }
 
