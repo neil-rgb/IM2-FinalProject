@@ -17,6 +17,7 @@ $formValues = [
     'sender_recipient' => '',
     'date_received' => '',
     'location_id' => '',
+    'committee_name' => '',
 ];
 $loadError = false;
 
@@ -27,7 +28,7 @@ if (!is_int($documentId) || $documentId < 1) {
         $statement = db()->prepare(
             'SELECT d.document_id AS id, d.tracking_number, d.title, d.type_id,
                     d.direction, d.sender_recipient, d.date_received, d.status,
-                    d.location_id, d.created_at
+                    d.location_id, d.committee_id, d.created_at
              FROM Documents d
              WHERE d.document_id = :document_id
              LIMIT 1'
@@ -38,11 +39,8 @@ if (!is_int($documentId) || $documentId < 1) {
         $documentTypes = db()->query(
             'SELECT type_id, type_name FROM Document_Types ORDER BY type_name'
         )->fetchAll();
-        $storageLocations = db()->query(
-            'SELECT location_id, cabinet, drawer, folder
-             FROM Storage_Locations
-             ORDER BY cabinet, drawer, folder'
-        )->fetchAll();
+        $committees = db()->query('SELECT committee_id, committee_name FROM Committees ORDER BY committee_name')->fetchAll();
+        $storageLocations = storage_folder_catalog();
     } catch (PDOException $exception) {
         error_log('B-TRACK edit form load error: ' . $exception->getMessage());
         $loadError = true;
@@ -56,7 +54,14 @@ if (!is_int($documentId) || $documentId < 1) {
             'sender_recipient' => (string) $document['sender_recipient'],
             'date_received' => (string) $document['date_received'],
             'location_id' => (string) $document['location_id'],
+            'committee_name' => '',
         ];
+        foreach ($committees as $committee) {
+            if ((string) $committee['committee_id'] === (string) ($document['committee_id'] ?? '')) {
+                $formValues['committee_name'] = committee_label($committee['committee_name']);
+                break;
+            }
+        }
 
         $savedDraft = $_SESSION['_document_edit_draft'] ?? null;
         if (is_array($savedDraft) && (int) ($savedDraft['document_id'] ?? 0) === $documentId) {
@@ -127,7 +132,7 @@ $breadcrumbItems[] = ['Edit details'];
                                 <?php
                                 $fieldLabels = [
                                     'title' => 'Document title',
-                                    'category' => 'Document category',
+                                    'category' => 'Document type',
                                     'direction' => 'Direction',
                                     'sender_recipient' => 'Sender or recipient',
                                     'date_received' => 'Received or released date',
@@ -170,11 +175,11 @@ $breadcrumbItems[] = ['Edit details'];
                                         </label>
 
                                         <label class="modal-field">
-                                            <span>Document category <b>*</b></span>
+                                            <span>Document type <b>*</b></span>
                                             <select id="edit-category" name="category" required<?= isset($formErrors['category']) ? ' aria-invalid="true" aria-describedby="edit-category-error"' : '' ?>>
-                                                <option value="">Select category</option>
+                                                <option value="">Choose document type</option>
                                                 <?php foreach ($documentTypes as $type): ?>
-                                                    <option value="<?= e($type['type_id']) ?>"<?= $formValues['category'] === (string) $type['type_id'] ? ' selected' : '' ?>><?= e($type['type_name']) ?></option>
+                                                    <option value="<?= e($type['type_id']) ?>"<?= $formValues['category'] === (string) $type['type_id'] ? ' selected' : '' ?>><?= e(document_type_label($type['type_name'])) ?></option>
                                                 <?php endforeach; ?>
                                             </select>
                                             <?php if (isset($formErrors['category'])): ?><small id="edit-category-error"><?= e($formErrors['category']) ?></small><?php endif; ?>

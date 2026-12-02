@@ -24,6 +24,7 @@ $values = [
     'sender_recipient' => post_value('sender_recipient'),
     'date_received' => post_value('date_received'),
     'location_id' => post_value('location_id'),
+    'committee_name' => post_value('committee_name'),
 ];
 $errors = [];
 
@@ -43,7 +44,7 @@ if ($values['title'] === '') {
 
 $categoryId = filter_var($values['category'], FILTER_VALIDATE_INT);
 if (!is_int($categoryId) || $categoryId < 1) {
-    $errors['category'] = 'Choose a document category.';
+    $errors['category'] = 'Choose a document type.';
 }
 
 if (!in_array($values['direction'], ['Incoming', 'Outgoing'], true)) {
@@ -69,6 +70,9 @@ if (!$validDate) {
 }
 
 $locationId = filter_var($values['location_id'], FILTER_VALIDATE_INT);
+if ($characterLength($values['committee_name']) > 100) {
+    $errors['committee_name'] = 'Committee name must be 100 characters or fewer.';
+}
 if (!is_int($locationId) || $locationId < 1) {
     $errors['location_id'] = 'Choose a folder for the original paper copy.';
 }
@@ -78,7 +82,7 @@ if ($errors === []) {
         $typeQuery = db()->prepare('SELECT type_id FROM Document_Types WHERE type_id = :type_id LIMIT 1');
         $typeQuery->execute(['type_id' => $categoryId]);
         if (!$typeQuery->fetch()) {
-            $errors['category'] = 'That document category is no longer available.';
+            $errors['category'] = 'That document type is no longer available.';
         }
 
         $locationQuery = db()->prepare(
@@ -115,6 +119,8 @@ if (!is_int($userId) || $userId < 1) {
 $connection = db();
 try {
     $connection->beginTransaction();
+    $committeeId = find_or_create_committee($connection, $values['committee_name']);
+    if ($committeeId !== null) validate_folder_committee($connection, $locationId, $committeeId, $documentId);
 
     $userQuery = $connection->prepare('SELECT status FROM Users WHERE user_id = :user_id FOR UPDATE');
     $userQuery->execute(['user_id' => $userId]);
@@ -129,7 +135,7 @@ try {
     }
 
     $recordQuery = $connection->prepare(
-        'SELECT location_id, title, sender_recipient, date_received, type_id, direction FROM Documents WHERE document_id = :document_id FOR UPDATE'
+        'SELECT location_id, committee_id, title, sender_recipient, date_received, type_id, direction FROM Documents WHERE document_id = :document_id FOR UPDATE'
     );
     $recordQuery->execute(['document_id' => $documentId]);
     $currentRecord = $recordQuery->fetch();
@@ -145,6 +151,7 @@ try {
          SET title = :title,
              type_id = :type_id,
              location_id = :location_id,
+             committee_id = :committee_id,
              direction = :direction,
              sender_recipient = :sender_recipient,
              date_received = :date_received
@@ -154,8 +161,9 @@ try {
     $changedFields = [];
     foreach ([
         'title' => 'Title', 'sender_recipient' => 'Sender or recipient',
-        'date_received' => 'Date received', 'type_id' => 'Category',
+        'date_received' => 'Date received', 'type_id' => 'Document type',
         'direction' => 'Direction', 'location_id' => 'Paper location',
+        'committee_id' => 'Responsible committee',
     ] as $field => $label) {
         $newValue = match ($field) {
             'title' => $values['title'],
@@ -164,6 +172,7 @@ try {
             'type_id' => $categoryId,
             'direction' => $values['direction'],
             'location_id' => $locationId,
+            'committee_id' => $committeeId,
         };
         if ((string) $currentRecord[$field] !== (string) $newValue) {
             $oldValue = (string) $currentRecord[$field];
@@ -177,6 +186,7 @@ try {
             'title' => $values['title'],
             'type_id' => $categoryId,
             'location_id' => $locationId,
+            'committee_id' => $committeeId,
             'direction' => $values['direction'],
             'sender_recipient' => $values['sender_recipient'],
             'date_received' => $values['date_received'],
@@ -201,9 +211,9 @@ try {
         'Only Active accounts can record or update documents.',
         'Document not found.',
     ];
-    $formMessage = in_array($databaseMessage, $safeBusinessMessages, true)
+    $formMessage = $exception instanceof UnexpectedValueException ? $exception->getMessage() : (in_array($databaseMessage, $safeBusinessMessages, true)
         ? $databaseMessage
-        : 'The document could not be saved. Review your changes and try again.';
+        : 'The document could not be saved. Review your changes and try again.');
 
     $_SESSION['_document_edit_draft'] = [
         'document_id' => $documentId,

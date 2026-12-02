@@ -19,6 +19,7 @@ $formValues = [
     'sender_recipient' => '',
     'date_received' => date('Y-m-d'),
     'location_id' => '',
+    'committee_name' => '',
 ];
 $showAddModal = isset($_GET['add']);
 $addNotice = pull_flash();
@@ -63,12 +64,12 @@ if (is_post_request() && post_value('_action') === 'save_barangay_profile') {
 
 try {
     $documentTypes = db()->query('SELECT type_id, type_name FROM Document_Types ORDER BY type_name')->fetchAll();
-    $storageLocations = db()->query(
-        'SELECT location_id, cabinet, drawer, folder FROM Storage_Locations ORDER BY cabinet, drawer, folder'
-    )->fetchAll();
+    $committees = db()->query('SELECT committee_id, committee_name FROM Committees ORDER BY committee_name')->fetchAll();
+    $storageLocations = storage_folder_catalog();
 } catch (PDOException $exception) {
     error_log('B-TRACK dashboard form options error: ' . $exception->getMessage());
     $documentTypes = [];
+    $committees = [];
     $storageLocations = [];
     $formErrors['_form'] = 'Could not load document types and storage locations from MySQL.';
 }
@@ -99,6 +100,9 @@ if (is_post_request() && post_value('_action') === 'create_document') {
         $formErrors['date_received'] = 'Choose a valid date that is not in the future.';
     }
     $validLocationIds = array_map(static fn (array $location): string => (string) $location['location_id'], $storageLocations);
+    if (mb_strlen($formValues['committee_name']) > 100) {
+        $formErrors['committee_name'] = 'Committee name must be 100 characters or fewer.';
+    }
     if (!in_array($formValues['location_id'], $validLocationIds, true)) {
         $formErrors['location_id'] = 'Choose a valid storage location.';
     }
@@ -108,11 +112,14 @@ if (is_post_request() && post_value('_action') === 'create_document') {
         try {
             $connection = db();
             $connection->beginTransaction();
-            $statement = $connection->prepare('CALL sp_add_document(?, ?, ?, NULL, ?, ?, ?, ?)');
+            $committeeId = find_or_create_committee($connection, $formValues['committee_name']);
+            if ($committeeId !== null) validate_folder_committee($connection, (int) $formValues['location_id'], $committeeId);
+            $statement = $connection->prepare('CALL sp_add_document(?, ?, ?, ?, ?, ?, ?, ?)');
             $statement->execute([
                 (int) $activeUser['id'],
                 $formValues['title'],
                 (int) $formValues['type_id'],
+                $committeeId,
                 $formValues['direction'],
                 $formValues['sender_recipient'],
                 $formValues['date_received'],
@@ -128,9 +135,9 @@ if (is_post_request() && post_value('_action') === 'create_document') {
                 $connection->rollBack();
             }
             error_log('B-TRACK dashboard document save error: ' . $exception->getMessage());
-            $formErrors['_form'] = ($exception->errorInfo[0] ?? '') === '45000'
+            $formErrors['_form'] = $exception instanceof UnexpectedValueException ? $exception->getMessage() : (($exception->errorInfo[0] ?? '') === '45000'
                 ? ($exception->errorInfo[2] ?? 'The database rejected the document.')
-                : 'Could not save the document. Check the database connection and try again.';
+                : 'Could not save the document. Check the database connection and try again.');
         }
     }
 }
@@ -468,7 +475,7 @@ $breadcrumbItems = [['Overview']];
                             <?php $documentCount = count($cabinet['documents']); ?>
                             <article class="cabinet<?= !empty($cabinet['intake']) ? ' cabinet--intake' : '' ?>">
                                 <header class="cabinet-header">
-                                    <h3 title="<?= e($cabinet['name']) ?>"><?= e($cabinet['name']) ?></h3>
+                                    <h3 title="<?= e(document_type_label($cabinet['name'])) ?>"><?= e(document_type_label($cabinet['name'])) ?></h3>
                                     <span class="cabinet-count" aria-label="<?= $documentCount ?> records"><?= $documentCount ?></span>
                                 </header>
 
@@ -540,11 +547,11 @@ $breadcrumbItems = [['Overview']];
                                     </label>
 
                                     <label class="modal-field">
-                                        <span>Document category <b>*</b></span>
+                                        <span>Document type <b>*</b></span>
                                         <select name="type_id" required aria-invalid="<?= isset($formErrors['type_id']) ? 'true' : 'false' ?>">
-                                            <option value="">Select category</option>
+                                            <option value="">Choose document type</option>
                                             <?php foreach ($documentTypes as $type): ?>
-                                                <option value="<?= e($type['type_id']) ?>"<?= $formValues['type_id'] === (string) $type['type_id'] ? ' selected' : '' ?>><?= e($type['type_name']) ?></option>
+                                                <option value="<?= e($type['type_id']) ?>"<?= $formValues['type_id'] === (string) $type['type_id'] ? ' selected' : '' ?>><?= e(document_type_label($type['type_name'])) ?></option>
                                             <?php endforeach; ?>
                                         </select>
                                         <?php if (isset($formErrors['type_id'])): ?><small><?= e($formErrors['type_id']) ?></small><?php endif; ?>

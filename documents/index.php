@@ -86,7 +86,7 @@ $breadcrumbItems = [['Overview', $boardUrl], ['All records']];
                     <?php require dirname(__DIR__) . '/includes/breadcrumb.php'; ?>
                 </header>
 
-                <section class="page-heading" aria-labelledby="page-title">
+                <section class="page-heading storage-page-heading" aria-labelledby="page-title">
                     <div class="page-title-lockup">
                         <svg class="barangay-mark" viewBox="14 4 36 54" aria-hidden="true" focusable="false">
                             <path d="M30 4h2v15h-2zM32 5h13l-3 6H32z"></path>
@@ -101,7 +101,7 @@ $breadcrumbItems = [['Overview', $boardUrl], ['All records']];
                     </div>
                 </section>
 
-                <div class="workspace-toolbar records-toolbar" aria-label="Document controls">
+                <div class="workspace-toolbar records-toolbar storage-toolbar" aria-label="Document controls">
                     <nav class="dashboard-tabs" aria-label="Record views">
                         <a href="<?= e($boardUrl) ?>">Board</a>
                         <a class="is-active" aria-current="page" href="<?= e($listUrl) ?>">List</a>

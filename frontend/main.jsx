@@ -18,6 +18,7 @@ import {
   useQueryClient,
 } from "@tanstack/react-query";
 import "./react.css";
+import { StorageExplorer, StorageHeading, storageHref, storageLevelSummary, quantity, cabinetLabel, storageLocationLabel } from "./StorageExplorer.jsx";
 import albayLocations from "../includes/albay-locations.json";
 import sorsogonLocations from "../includes/sorsogon-locations.json";
 
@@ -160,9 +161,36 @@ function DocumentForm({ data, document, notify, onDone, onCancel }) {
   const [category, setCategory] = useState(String(document?.type_id || ""));
   const [direction, setDirection] = useState(document?.direction || "Incoming");
   const [folder, setFolder] = useState(String(document?.location_id || ""));
+  const [folderOpen, setFolderOpen] = useState(false);
+  const [pickerCabinet, setPickerCabinet] = useState("");
+  const [folderNotice, setFolderNotice] = useState("");
+  const [createdFolderId, setCreatedFolderId] = useState(null);
+  const folderCache = useQueryClient();
+  const addFolder = useMutation({
+    mutationFn: async ({ cabinet, drawer }) => {
+      const body = new FormData();
+      body.set('_action', 'add_folder'); body.set('_token', data.csrf);
+      body.set('cabinet', cabinet); body.set('drawer', drawer);
+      return request('api.php', { method: 'POST', body });
+    },
+    onSuccess: async (result, variables) => {
+      setCreatedFolderId(String(result.location_id));
+      await folderCache.invalidateQueries({ queryKey: ['workspace'] });
+      setFolderNotice(`${variables.drawer}: ${result.folder.replace(/^Folder\s+0*(\d+)$/i, (_, n) => `Folder ${Number(n)}`)} created. Select it to continue.`);
+    },
+  });
+  const committeeName = data.committees.find((item) => String(item.committee_id) === String(document?.committee_id))?.label || "";
   const editing = Boolean(document);
+  const folderGroups = data.locations.reduce((groups, location) => {
+    const label = cabinetLabel(location.cabinet);
+    if (!groups.has(label)) groups.set(label, []);
+    groups.get(label).push(location);
+    return groups;
+  }, new Map());
+  const selectedLocation = data.locations.find((location) => String(location.location_id) === folder);
   const submit = async (event) => {
     event.preventDefault();
+    if (!folder) { setFolderOpen(true); return; }
     const body = new FormData(event.currentTarget);
     if (editing) body.set("document_id", document.document_id);
     else body.set("_action", "create_document");
@@ -195,17 +223,17 @@ function DocumentForm({ data, document, notify, onDone, onCancel }) {
             />
           </label>
           <label className="modal-field">
-            <span>Category *</span>
+            <span>Document type *</span>
             <select
               name={editing ? "category" : "type_id"}
               value={category}
               onChange={(event) => setCategory(event.target.value)}
               required
             >
-              <option value="">Choose category</option>
+              <option value="">Choose document type</option>
               {data.types.map((type) => (
                 <option key={type.type_id} value={type.type_id}>
-                  {type.type_name}
+                  {type.label}
                 </option>
               ))}
             </select>
@@ -252,26 +280,44 @@ function DocumentForm({ data, document, notify, onDone, onCancel }) {
         <section className="document-entry-filing" aria-label="Paper filing">
         {editing && <h2>Paper filing</h2>}
         <div className="modal-form-grid">
-          <label className="modal-field modal-field--wide document-entry-location">
-            <span>Original paper folder *</span>
-            <select
-              name="location_id"
-              disabled={data.locations.length === 0}
-              required
-              value={folder}
-              onChange={(event) => setFolder(event.target.value)}
-            >
-              <option value="">{data.locations.length ? "Choose folder" : "No storage folders available"}</option>
-              {data.locations.map((location) => (
-                <option
-                  key={location.location_id}
-                  value={location.location_id}
-                >
-                  {storageCode(location)}
-                </option>
-              ))}
-            </select>
+          <label className="modal-field modal-field--wide">
+            <span>Responsible committee (Optional)</span>
+            <input name="committee_name" maxLength={100} defaultValue={committeeName} />
           </label>
+          <div className="modal-field modal-field--wide document-entry-location">
+            <span id="folder-location-label">Original paper folder *</span>
+            {editing ? <select name="location_id" disabled={data.locations.length === 0} required value={folder} onChange={(event) => setFolder(event.target.value)}>
+              <option value="">{data.locations.length ? "Choose folder" : "No storage folders available"}</option>
+              {data.locations.map((location) => <option key={location.location_id} value={location.location_id}>{storageCode(location)}</option>)}
+            </select> : <div className="folder-picker" onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget)) setFolderOpen(false); }} onKeyDown={(event) => { if (event.key === "Escape") { setFolderOpen(false); event.currentTarget.querySelector('.folder-picker-trigger')?.focus(); } }}>
+              <input type="hidden" name="location_id" value={folder} />
+              <button type="button" className="folder-picker-trigger" aria-labelledby="folder-location-label folder-picker-value" aria-expanded={folderOpen} aria-controls="folder-picker-options" disabled={!data.locations.length} onClick={() => { if (!folderOpen) setPickerCabinet(""); setFolderOpen(!folderOpen); }}>
+                <span id="folder-picker-value">{selectedLocation ? `${cabinetLabel(selectedLocation.cabinet)} | ${selectedLocation.drawer} | ${selectedLocation.folder.replace(/^Folder\s+0*(\d+)$/i, (_, n) => `Folder ${Number(n)}`)}` : "Choose folder"}</span>
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6" fill="none" stroke="currentColor" strokeWidth="2" /></svg>
+              </button>
+              {folderOpen && <div id="folder-picker-options" className="folder-picker-options" aria-label="Available folders">
+                {!pickerCabinet ? <div className="folder-picker-cabinets"><h3>Choose a cabinet</h3>{[...folderGroups.keys()].map((group) => <button type="button" className="folder-picker-cabinet" key={group} onClick={() => setPickerCabinet(group)}>{group}<span aria-hidden="true">›</span></button>)}</div> : <>
+                <div className="folder-picker-toolbar"><button type="button" className="folder-picker-back" onClick={() => { setPickerCabinet(""); setFolderNotice(""); addFolder.reset(); }}>‹ &nbsp; All cabinets</button></div>
+                {[...folderGroups].filter(([group]) => group === pickerCabinet).map(([group, locations]) => <section key={group} className="folder-picker-group" aria-label={group}>
+                  <h3>{group}</h3>
+                  <span className="sr-only" role="status">{folderNotice}</span>
+                  {addFolder.error && <p className="folder-picker-create-error" role="alert">{addFolder.error.message}</p>}
+                  <div className="folder-picker-drawer-grid">
+                  {[...new Set(locations.map((location) => location.drawer))].map((drawer) => <div className="folder-picker-drawer" key={drawer}>
+                    <h4>{drawer}</h4>
+                    <div className="folder-picker-drawer-folders">
+                    {locations.filter((location) => location.drawer === drawer).map((location) => { const spaces = Math.max(0, 10 - Number(location.document_count)); const isNew = String(location.location_id) === createdFolderId; return <button type="button" key={location.location_id} disabled={!spaces} className={`folder-picker-option${isNew ? " is-new" : ""}`} aria-label={`${group}, ${drawer}, ${location.folder}${isNew ? ", new folder" : ""}, ${spaces ? `${spaces} ${spaces === 1 ? "slot" : "slots"} available` : "Full"}`} onClick={() => { setFolder(String(location.location_id)); setFolderOpen(false); }}>
+                      <span>{location.folder.replace(/^Folder\s+0*(\d+)$/i, (_, n) => `Folder ${Number(n)}`)}{isNew && <span className="folder-picker-new">New</span>}</span><span>{spaces ? `${spaces} ${spaces === 1 ? "slot" : "slots"} available` : "Full"}</span>
+                    </button>; })}
+                    <button type="button" className="folder-picker-add-slot" aria-disabled={addFolder.isPending || locations.filter((item) => item.drawer === drawer).length >= 10 || undefined} aria-label={`Add folder to ${group}, ${drawer}`} onClick={() => { if (addFolder.isPending || locations.filter((item) => item.drawer === drawer).length >= 10) return; setFolderNotice(""); addFolder.mutate({ cabinet: locations[0].cabinet, drawer }); }}>{locations.filter((item) => item.drawer === drawer).length >= 10 ? 'Full' : addFolder.isPending ? 'Adding…' : '+ Add folder'}</button>
+                    </div>
+                  </div>)}
+                  </div>
+                </section>)}
+                </>}
+              </div>}
+            </div>}
+          </div>
         </div>
         </section>
         </div>
@@ -302,8 +348,9 @@ function Records({ data, list, notify }) {
   const suffix = params.toString() ? `?${params}` : "";
   const boardParams = new URLSearchParams(params);
   boardParams.delete("category");
+  ["cabinet", "drawer", "folder_id", "page"].forEach((key) => boardParams.delete(key));
   const boardSuffix = boardParams.toString() ? `?${boardParams}` : "";
-  const categories = [...data.types].sort((a, b) => a.type_name.localeCompare(b.type_name));
+  const categories = [...data.types].sort((a, b) => a.label.localeCompare(b.label));
   const docs = data.documents.filter(
     (document) =>
       (!params.get("search") ||
@@ -365,7 +412,7 @@ function Records({ data, list, notify }) {
           <label className="list-category-control">
             <select
               className="list-category-select"
-              aria-label="Choose document category"
+              aria-label="Filter by document type"
               value={params.get("category") || ""}
               onChange={(event) => {
                 const next = new URLSearchParams(params);
@@ -376,16 +423,16 @@ function Records({ data, list, notify }) {
                 setParams(next, { replace: true });
               }}
             >
-              <option value="">All categories</option>
+              <option value="">All document types</option>
               {categories.map((type) => (
                 <option key={type.type_id} value={type.type_name}>
-                  {type.type_name}
+                  {type.label}
                 </option>
               ))}
             </select>
           </label>
         )}
-        <span className="react-result-count" role="status">{data.pagination.total} {data.pagination.total === 1 ? "record" : "records"}</span>
+        <span className="react-result-count" role="status">{quantity(data.pagination.total, "record")}</span>
       </div>
       <div className="records-results" key={list ? "list" : "board"}>
         {docs.length === 0 && (
@@ -400,7 +447,12 @@ function Records({ data, list, notify }) {
                 ? "Adjust the search or clear your filters."
                 : "Record your first document to get started."}
             </p>
-            {data.pagination.total > 0 && <button className="button button--secondary" type="button" onClick={() => setParams({})}>Clear search and filters</button>}
+            {data.pagination.total > 0 && <button className="button button--secondary" type="button" onClick={() => {
+              if (!list) { setParams({}); return; }
+              const next = new URLSearchParams(params);
+              ["search", "year", "status", "category", "page"].forEach((key) => next.delete(key));
+              setParams(next);
+            }}>Clear search and filters</button>}
           </div>
         )}
         {docs.length > 0 && (list ? (
@@ -410,12 +462,12 @@ function Records({ data, list, notify }) {
             {data.types.map((type) => (
               <article className="cabinet" key={type.type_id}>
                 <header className="cabinet-header">
-                  <h3 title={type.type_name}>{type.type_name}</h3>
+                  <h3 title={type.label}>{type.label}</h3>
                   <span className="cabinet-count" aria-label={`${docs.filter((d) => d.category === type.type_name).length} records`}>
                     {docs.filter((d) => d.category === type.type_name).length}
                   </span>
                   <p className="cabinet-number">
-                    CABINET {String(type.type_id - 400).padStart(2, "0")}
+                    CABINET {type.type_id - 400}
                   </p>
                 </header>
                 <div className="cabinet-body">
@@ -458,22 +510,23 @@ function Records({ data, list, notify }) {
   );
 }
 
-function RecordTable({ documents, showCategory = true }) {
+function RecordTable({ documents, showCategory = true, origin = "list" }) {
   const location = useLocation();
   const params = new URLSearchParams(location.search);
   params.delete("id");
   params.delete("profile");
-  params.set("from", "list");
+  ["cabinet", "drawer", "folder_id", "storage"].forEach((key) => params.delete(key));
+  params.set("from", origin);
   return (
-    <div className="record-table-wrap document-list-wrap" role="region" aria-label="Document records" tabIndex={0}>
+    <div className={`record-table-wrap document-list-wrap${origin === "folder" ? " storage-document-table" : ""}`} role="region" aria-label="Document records" tabIndex={0}>
       <table className="record-table document-list-table">
-        <caption className="sr-only">{showCategory ? "Document records with category, processing status, and date recorded" : "Document records with processing status and date recorded"}</caption>
+        <caption className="sr-only">{showCategory ? "Document records with document type, processing status, and date recorded" : "Document records with processing status and date recorded"}</caption>
         <colgroup><col className="list-code-column" /><col />{showCategory && <col className="list-category-column" />}<col className="list-status-column" /><col className="list-date-column" /></colgroup>
         <thead>
           <tr>
             <th scope="col">Document code</th>
             <th scope="col">Document title</th>
-            {showCategory && <th scope="col">Category</th>}
+            {showCategory && <th scope="col">Document type</th>}
             <th scope="col">Status</th>
             <th scope="col">Recorded</th>
           </tr>
@@ -490,8 +543,9 @@ function RecordTable({ documents, showCategory = true }) {
                 >
                   {document.title}
                 </Link>
+                {origin === "folder" && !document.committee_id && <small className="folder-assignment-note">Committee not set</small>}
               </td>
-              {showCategory && <td>{document.category}</td>}
+              {showCategory && <td>{document.category_label}</td>}
               <td><span className={`list-record-status list-record-status--${document.status.toLowerCase().replaceAll(" ", "-")}`}>{document.status}</span></td>
               <td><time dateTime={document.recorded_at.slice(0, 10)}>{document.recorded_at.slice(0, 10)}</time></td>
             </tr>
@@ -574,6 +628,9 @@ function Record({ data, notify, editing }) {
   const type = data.types.find(
     (type) => String(type.type_id) === String(document.type_id),
   );
+  const committee = data.committees.find(
+    (committee) => String(committee.committee_id) === String(document.committee_id),
+  );
   const folder = data.locations.find(
     (folder) => String(folder.location_id) === String(document.location_id),
   );
@@ -637,7 +694,8 @@ function Record({ data, notify, editing }) {
           <h2>Document details</h2>
           <dl className="react-details">
             {[
-              ["Category", type?.type_name],
+              ["Document type", type?.label],
+              ["Responsible committee", committee?.label || "Not assigned"],
               ["Direction", document.direction],
               ["Sender / Recipient", document.sender_recipient],
               ["Date received / released", document.date_received],
@@ -798,11 +856,11 @@ function Reports({ data }) {
         </div>
         <div className="record-table-wrap report-table-wrap" role="region" aria-label={`${selectedStatus} document report`} tabIndex={0}>
           <table className="record-table report-table">
-            <caption className="sr-only">Printable list of {selectedStatus.toLowerCase()} documents with category, received or released date, paper location, and date recorded</caption>
+            <caption className="sr-only">Printable list of {selectedStatus.toLowerCase()} documents with document type, received or released date, paper location, and date recorded</caption>
             <thead><tr>
               <th scope="col">Document ID</th>
               <th scope="col">Document title</th>
-              <th scope="col">Category</th>
+              <th scope="col">Document type</th>
               <th scope="col">Received / released</th>
               <th scope="col">Paper location</th>
               <th scope="col">Date recorded</th>
@@ -811,9 +869,9 @@ function Reports({ data }) {
               <tr key={row.id}>
                 <td><strong>{row.tracking}</strong></td>
                 <td><Link className="record-title" reloadDocument to={`/documents/view.php?id=${row.id}`}>{row.title}</Link></td>
-                <td>{row.category}</td>
+                <td>{row.category_label}</td>
                 <td>{row.recorded}</td>
-                <td>{row.location}</td>
+                <td>{storageLocationLabel(row.location)}</td>
                 <td>{String(row.recorded_at || "").slice(0, 10)}</td>
               </tr>
             ))}</tbody>
@@ -930,7 +988,11 @@ function App() {
   const location = useLocation();
   const query = useQuery({
     queryKey: ["workspace", location.search],
-    queryFn: () => request(`api.php${location.search}`),
+    queryFn: () => {
+      const queryParams = new URLSearchParams(location.search);
+      if (location.pathname === "/documents/index.php") ["folder_id", "cabinet", "drawer", "storage"].forEach((key) => queryParams.delete(key));
+      return request(`api.php${queryParams.size ? `?${queryParams}` : ""}`);
+    },
   });
   const [open, setOpen] = useState(false);
   const [filters, setFilters] = useState(false);
@@ -1052,11 +1114,16 @@ function App() {
     navigate(`${destination}${next.size ? `?${next}` : ""}`);
   };
   const breadcrumbs = [{ label: "Overview", to: "/dashboard.php" }];
+  if (location.pathname === "/documents/index.php" || params.get("from") === "folder") {
+    const recordsParams = new URLSearchParams(params);
+    ["storage", "cabinet", "drawer", "folder_id", "page", "id", "from"].forEach((key) => recordsParams.delete(key));
+    breadcrumbs.push({ label: "All records", to: `/documents/index.php${recordsParams.size ? `?${recordsParams}` : ""}` });
+  }
   if (currentRecord && params.get("from") === "list") {
     breadcrumbs.push({ label: "All records", to: "/documents/index.php" });
   }
   if (currentRecord) breadcrumbs.push({ label: currentRecord.tracking, to: `/documents/view.php?${params}` });
-  if (location.pathname !== "/dashboard.php") breadcrumbs.push({ label: pageNames[location.pathname] || "Records" });
+  if (location.pathname !== "/dashboard.php" && location.pathname !== "/documents/index.php") breadcrumbs.push({ label: pageNames[location.pathname] || "Records" });
   return (
     <>
       <a className="skip-link" href="#main-content">

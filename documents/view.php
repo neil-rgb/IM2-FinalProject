@@ -17,6 +17,7 @@ if (is_int($documentId) && $documentId > 0) {
                     d.tracking_number AS tracking,
                     d.title,
                     t.type_name AS category,
+                    c.committee_name,
                     d.direction,
                     d.sender_recipient AS party_name,
                     d.date_received,
@@ -28,6 +29,7 @@ if (is_int($documentId) && $documentId > 0) {
                     u.full_name AS recorded_by
              FROM Documents d
              JOIN Document_Types t ON t.type_id = d.type_id
+             LEFT JOIN Committees c ON c.committee_id = d.committee_id
              JOIN Storage_Locations l ON l.location_id = d.location_id
              JOIN Users u ON u.user_id = d.recorded_by
              WHERE d.document_id = :document_id
@@ -196,9 +198,10 @@ $invalidRemarks = $statusDraft['invalid_remarks'] ?? false;
                                 <h2 id="record-classification-title">Classification</h2>
                                 <dl>
                                     <div>
-                                        <dt>Document category</dt>
-                                        <dd><?= e($document['category']) ?></dd>
+                                        <dt>Document type</dt>
+                                        <dd><?= e(document_type_label($document['category'])) ?></dd>
                                     </div>
+                                    <div><dt>Responsible committee</dt><dd><?= e(committee_label($document['committee_name'] ?: 'Not assigned')) ?></dd></div>
                                     <div>
                                         <dt>Direction</dt>
                                         <dd><?= e($document['direction']) ?></dd>
