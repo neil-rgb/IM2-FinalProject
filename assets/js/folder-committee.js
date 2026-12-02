@@ -1,23 +1,16 @@
-(() => {
-    document.querySelectorAll('[data-folder-committee]').forEach((committee) => {
-        const folder = committee.closest('form').querySelector('[data-committee-folder]');
-        if (!folder) return;
-        const update = () => {
-            const selectedCabinet = committee.selectedOptions[0]?.dataset.cabinet || '';
-            folder.disabled = false;
-            folder.querySelectorAll('option[value]:not([value=""])').forEach((option) => {
-                const matchesCommittee = option.dataset.committeeCount === '0'
-                    || (option.dataset.committeeCount === '1' && option.dataset.committeeId === committee.value)
-                    || option.dataset.onlyCurrent === '1';
-                option.disabled = (committee.value && !matchesCommittee)
-                    || Boolean(selectedCabinet && option.dataset.cabinet !== selectedCabinet);
-            });
-            folder.querySelectorAll('optgroup[data-cabinet]').forEach((group) => {
-                group.hidden = Boolean(selectedCabinet && group.dataset.cabinet !== selectedCabinet);
-            });
-            if (folder.selectedOptions[0]?.disabled) folder.value = '';
-        };
-        committee.addEventListener('change', update);
-        update();
-    });
-})();
+document.querySelectorAll('[data-folder-committee]').forEach((input) => {
+    const form = input.closest('form');
+    const folders = form?.querySelector('[data-committee-folder]');
+    const suggestions = document.getElementById(input.getAttribute('list'));
+    if (!folders || !suggestions) return;
+    const update = () => {
+        Array.from(folders.options).forEach((option) => {
+            if (!option.value) return;
+            const count = Number(option.dataset.count);
+            option.disabled = count >= 10;
+        });
+        if (folders.selectedOptions[0]?.disabled) folders.value = '';
+    };
+    input.addEventListener('input', update);
+    update();
+});

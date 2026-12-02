@@ -158,6 +158,8 @@ function Popup({ title, children, onClose, kind = "confirmation" }) {
 
 function DocumentForm({ data, document, notify, onDone, onCancel }) {
   const save = useSave(data, notify);
+  const committeeName = data.committees.find((item) => String(item.committee_id) === String(document?.committee_id))?.label || "";
+  const [committee, setCommittee] = useState(committeeName);
   const [category, setCategory] = useState(String(document?.type_id || ""));
   const [direction, setDirection] = useState(document?.direction || "Incoming");
   const [folder, setFolder] = useState(String(document?.location_id || ""));
@@ -179,8 +181,13 @@ function DocumentForm({ data, document, notify, onDone, onCancel }) {
       setFolderNotice(`${variables.drawer}: ${result.folder.replace(/^Folder\s+0*(\d+)$/i, (_, n) => `Folder ${Number(n)}`)} created. Select it to continue.`);
     },
   });
-  const committeeName = data.committees.find((item) => String(item.committee_id) === String(document?.committee_id))?.label || "";
   const editing = Boolean(document);
+  const folderInfo = (location) => {
+    const isCurrent = editing && String(location.location_id) === String(document.location_id);
+    const count = Math.max(0, Number(location.document_count) - (isCurrent ? 1 : 0));
+    const spaces = Math.max(0, 10 - count);
+    return { spaces };
+  };
   const folderGroups = data.locations.reduce((groups, location) => {
     const label = cabinetLabel(location.cabinet);
     if (!groups.has(label)) groups.set(label, []);
@@ -190,7 +197,7 @@ function DocumentForm({ data, document, notify, onDone, onCancel }) {
   const selectedLocation = data.locations.find((location) => String(location.location_id) === folder);
   const submit = async (event) => {
     event.preventDefault();
-    if (!folder) { setFolderOpen(true); return; }
+    if (!folder || !selectedLocation || !folderInfo(selectedLocation).spaces) { setFolderOpen(true); return; }
     const body = new FormData(event.currentTarget);
     if (editing) body.set("document_id", document.document_id);
     else body.set("_action", "create_document");
@@ -282,13 +289,15 @@ function DocumentForm({ data, document, notify, onDone, onCancel }) {
         <div className="modal-form-grid">
           <label className="modal-field modal-field--wide">
             <span>Responsible committee (Optional)</span>
-            <input name="committee_name" maxLength={100} defaultValue={committeeName} />
+            <input name="committee_name" maxLength={100} list="committee-suggestions" value={committee} onChange={(event) => setCommittee(event.target.value)} autoComplete="off" />
+            <datalist id="committee-suggestions">{data.committees.map((item) => <option key={item.committee_id} value={item.label} />)}</datalist>
+            <small>Leave blank if no committee is assigned.</small>
           </label>
           <div className="modal-field modal-field--wide document-entry-location">
             <span id="folder-location-label">Original paper folder *</span>
             {editing ? <select name="location_id" disabled={data.locations.length === 0} required value={folder} onChange={(event) => setFolder(event.target.value)}>
               <option value="">{data.locations.length ? "Choose folder" : "No storage folders available"}</option>
-              {data.locations.map((location) => <option key={location.location_id} value={location.location_id}>{storageCode(location)}</option>)}
+              {data.locations.map((location) => { const { spaces } = folderInfo(location); return <option key={location.location_id} value={location.location_id} disabled={!spaces}>{storageCode(location)} — {spaces ? `${spaces} ${spaces === 1 ? 'slot' : 'slots'} available` : 'Full'}</option>; })}
             </select> : <div className="folder-picker" onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget)) setFolderOpen(false); }} onKeyDown={(event) => { if (event.key === "Escape") { setFolderOpen(false); event.currentTarget.querySelector('.folder-picker-trigger')?.focus(); } }}>
               <input type="hidden" name="location_id" value={folder} />
               <button type="button" className="folder-picker-trigger" aria-labelledby="folder-location-label folder-picker-value" aria-expanded={folderOpen} aria-controls="folder-picker-options" disabled={!data.locations.length} onClick={() => { if (!folderOpen) setPickerCabinet(""); setFolderOpen(!folderOpen); }}>
@@ -306,7 +315,7 @@ function DocumentForm({ data, document, notify, onDone, onCancel }) {
                   {[...new Set(locations.map((location) => location.drawer))].map((drawer) => <div className="folder-picker-drawer" key={drawer}>
                     <h4>{drawer}</h4>
                     <div className="folder-picker-drawer-folders">
-                    {locations.filter((location) => location.drawer === drawer).map((location) => { const spaces = Math.max(0, 10 - Number(location.document_count)); const isNew = String(location.location_id) === createdFolderId; return <button type="button" key={location.location_id} disabled={!spaces} className={`folder-picker-option${isNew ? " is-new" : ""}`} aria-label={`${group}, ${drawer}, ${location.folder}${isNew ? ", new folder" : ""}, ${spaces ? `${spaces} ${spaces === 1 ? "slot" : "slots"} available` : "Full"}`} onClick={() => { setFolder(String(location.location_id)); setFolderOpen(false); }}>
+                    {locations.filter((location) => location.drawer === drawer).map((location) => { const { spaces } = folderInfo(location); const isNew = String(location.location_id) === createdFolderId; return <button type="button" key={location.location_id} disabled={!spaces} className={`folder-picker-option${isNew ? " is-new" : ""}`} aria-label={`${group}, ${drawer}, ${location.folder}, ${spaces ? `${spaces} ${spaces === 1 ? "slot" : "slots"} available` : "Full"}`} onClick={() => { setFolder(String(location.location_id)); setFolderOpen(false); }}>
                       <span>{location.folder.replace(/^Folder\s+0*(\d+)$/i, (_, n) => `Folder ${Number(n)}`)}{isNew && <span className="folder-picker-new">New</span>}</span><span>{spaces ? `${spaces} ${spaces === 1 ? "slot" : "slots"} available` : "Full"}</span>
                     </button>; })}
                     <button type="button" className="folder-picker-add-slot" aria-disabled={addFolder.isPending || locations.filter((item) => item.drawer === drawer).length >= 10 || undefined} aria-label={`Add folder to ${group}, ${drawer}`} onClick={() => { if (addFolder.isPending || locations.filter((item) => item.drawer === drawer).length >= 10) return; setFolderNotice(""); addFolder.mutate({ cabinet: locations[0].cabinet, drawer }); }}>{locations.filter((item) => item.drawer === drawer).length >= 10 ? 'Full' : addFolder.isPending ? 'Adding…' : '+ Add folder'}</button>
@@ -317,6 +326,7 @@ function DocumentForm({ data, document, notify, onDone, onCancel }) {
                 </>}
               </div>}
             </div>}
+            {selectedLocation && !folderInfo(selectedLocation).spaces && <small role="alert">This folder is full. Choose another folder.</small>}
           </div>
         </div>
         </section>

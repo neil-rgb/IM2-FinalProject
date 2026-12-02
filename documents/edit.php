@@ -236,5 +236,6 @@ $breadcrumbItems[] = ['Edit details'];
         </main>
     </div>
     <script src="../assets/js/app.js" defer></script>
+    <script src="../assets/js/folder-committee.js" defer></script>
 </body>
 </html>

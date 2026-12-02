@@ -1,11 +1,13 @@
 <label class="modal-field">
     <span>Responsible committee (Optional)</span>
-    <input name="committee_name" type="text" maxlength="100" value="<?= e($formValues['committee_name'] ?? '') ?>">
+    <input name="committee_name" type="text" maxlength="100" list="committee-suggestions" data-folder-committee value="<?= e($formValues['committee_name'] ?? '') ?>">
+    <datalist id="committee-suggestions"><?php foreach ($committees as $committee): ?><option value="<?= e(committee_label($committee['committee_name'])) ?>" data-id="<?= e($committee['committee_id']) ?>" data-raw-name="<?= e($committee['committee_name']) ?>"><?php endforeach; ?></datalist>
+    <small>Leave blank if no committee is assigned.</small>
     <?php if (isset($formErrors['committee_name'])): ?><small><?= e($formErrors['committee_name']) ?></small><?php endif; ?>
 </label>
 <div class="modal-field">
     <label for="<?= e($folderFieldId) ?>">Original paper folder <b>*</b></label>
-    <select id="<?= e($folderFieldId) ?>" class="<?= $folderFieldId !== 'edit-location_id' ? 'folder-location-select' : '' ?>" name="location_id" required>
+    <select id="<?= e($folderFieldId) ?>" class="<?= $folderFieldId !== 'edit-location_id' ? 'folder-location-select' : '' ?>" name="location_id" data-committee-folder required>
         <option value="">Choose folder</option>
         <?php $previousGroup = null; foreach ($storageLocations as $location): ?>
             <?php if ($folderFieldId !== 'edit-location_id'):
@@ -22,7 +24,11 @@
                 $spaces = 1;
                 $optionLabel = storage_location_code($location['cabinet'], $location['drawer'], $location['folder']);
             endif; ?>
-            <option value="<?= e($location['location_id']) ?>"<?= ($formValues['location_id'] ?? '') === (string) $location['location_id'] ? ' selected' : '' ?><?= $spaces === 0 ? ' disabled' : '' ?>><?= e($optionLabel) ?></option>
+            <?php $isCurrent = isset($document) && $document && (string) ($document['location_id'] ?? '') === (string) $location['location_id'];
+                $otherCount = (int) $location['document_count'] - ($isCurrent ? 1 : 0);
+                $otherAssigned = (int) $location['assigned_count'] - ($isCurrent && !empty($document['committee_id']) ? 1 : 0);
+                $otherUnassigned = (int) $location['unassigned_count'] - ($isCurrent && empty($document['committee_id']) ? 1 : 0); ?>
+            <option value="<?= e($location['location_id']) ?>" data-count="<?= $otherCount ?>" data-assigned="<?= $otherAssigned ?>" data-unassigned="<?= $otherUnassigned ?>" data-committee-id="<?= e($location['committee_id'] ?? '') ?>"<?= ($formValues['location_id'] ?? '') === (string) $location['location_id'] ? ' selected' : '' ?>><?= e($optionLabel) ?></option>
         <?php endforeach; ?>
         <?php if ($previousGroup !== null): ?></optgroup><?php endif; ?>
     </select>

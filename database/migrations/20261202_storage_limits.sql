@@ -29,16 +29,6 @@ BEGIN
         SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = v_message;
     END IF;
 
-    SELECT MIN(mixed_folder.location_id) INTO v_location_id
-    FROM (
-        SELECT location_id FROM Documents GROUP BY location_id
-        HAVING COUNT(DISTINCT committee_id) + MAX(committee_id IS NULL) > 1
-    ) AS mixed_folder;
-    IF v_location_id IS NOT NULL THEN
-        SET v_message = CONCAT('Storage update stopped. Location ID ', v_location_id,
-            ' mixes committees or assigned/unassigned documents. Fix its committee assignments first.');
-        SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = v_message;
-    END IF;
 END$$
 DELIMITER ;
 
@@ -74,7 +64,6 @@ CREATE PROCEDURE sp_validate_folder_storage(
 BEGIN
     DECLARE v_location_id INT UNSIGNED DEFAULT NULL;
     DECLARE v_document_count INT DEFAULT 0;
-    DECLARE v_conflict_count INT DEFAULT 0;
 
     -- All assignments to the same folder wait for this row lock.
     SELECT location_id INTO v_location_id FROM Storage_Locations
@@ -84,17 +73,13 @@ BEGIN
     END IF;
 
     -- A shared locking read sees committed contents even in an older transaction snapshot.
-    SELECT COUNT(*), COALESCE(SUM(NOT (committee_id <=> p_committee_id)), 0)
-      INTO v_document_count, v_conflict_count
+    SELECT COUNT(*) INTO v_document_count
     FROM Documents
     WHERE location_id = p_location_id AND document_id <> p_document_id
     LOCK IN SHARE MODE;
 
     IF v_document_count >= 10 THEN
         SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'This folder already contains 10 documents. Choose another folder.';
-    END IF;
-    IF v_conflict_count > 0 THEN
-        SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Documents in one folder must belong to the same committee. Choose another folder.';
     END IF;
 END$$
 

@@ -88,7 +88,7 @@ try {
         $counts = $connection->query('SELECT (SELECT COUNT(*) FROM Documents) AS documents,
             (SELECT COUNT(*) FROM Storage_Locations) AS folders')->fetch();
         echo "Storage update completed. Existing documents and accounts were kept.\n";
-        echo "Rules: 3 drawers per cabinet, up to 10 folders per drawer, up to 10 documents per folder, one committee per folder.\n";
+        echo "Rules: 3 drawers per cabinet, up to 10 folders per drawer, up to 10 documents per folder; committees may share a folder.\n";
         echo "Current records: {$counts['documents']} documents, {$counts['folders']} folders.\n";
     } finally {
         $release = $connection->prepare('SELECT RELEASE_LOCK(?)');

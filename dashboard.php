@@ -113,7 +113,6 @@ if (is_post_request() && post_value('_action') === 'create_document') {
             $connection = db();
             $connection->beginTransaction();
             $committeeId = find_or_create_committee($connection, $formValues['committee_name']);
-            if ($committeeId !== null) validate_folder_committee($connection, (int) $formValues['location_id'], $committeeId);
             $statement = $connection->prepare('CALL sp_add_document(?, ?, ?, ?, ?, ?, ?, ?)');
             $statement->execute([
                 (int) $activeUser['id'],
@@ -600,5 +599,6 @@ $breadcrumbItems = [['Overview']];
         </main>
     </div>
     <script src="assets/js/app.js?v=<?= (int) filemtime(BASE_PATH . '/assets/js/app.js') ?>" defer></script>
+    <script src="assets/js/folder-committee.js" defer></script>
 </body>
 </html>

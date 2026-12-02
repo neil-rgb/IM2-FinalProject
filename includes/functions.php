@@ -117,30 +117,6 @@ function storage_folder_catalog(string $search = '', string $year = '', string $
     return $statement->fetchAll();
 }
 
-/** Call inside the save transaction. Locking the folder serializes concurrent assignments. */
-function validate_folder_committee(PDO $connection, int $locationId, int $committeeId, int $documentId = 0): void
-{
-    $folder = $connection->prepare('SELECT location_id FROM Storage_Locations WHERE location_id = ? FOR UPDATE');
-    $folder->execute([$locationId]);
-    if ($folder->fetchColumn() === false) {
-        throw new UnexpectedValueException('Choose an existing paper folder.');
-    }
-    $committee = $connection->prepare('SELECT committee_id FROM Committees WHERE committee_id = ?');
-    $committee->execute([$committeeId]);
-    if ($committee->fetchColumn() === false) {
-        throw new UnexpectedValueException('Choose an existing committee.');
-    }
-    $conflict = $connection->prepare(
-        'SELECT c.committee_name FROM Documents d JOIN Committees c ON c.committee_id = d.committee_id
-         WHERE d.location_id = ? AND d.document_id <> ? AND d.committee_id <> ? LIMIT 1'
-    );
-    $conflict->execute([$locationId, $documentId, $committeeId]);
-    $otherCommittee = $conflict->fetchColumn();
-    if ($otherCommittee !== false) {
-        throw new UnexpectedValueException('This folder contains documents assigned to ' . committee_label($otherCommittee) . '. Choose a folder for the selected committee.');
-    }
-}
-
 /** Load website branding outside MySQL so it stays out of the project database. */
 function get_barangay_profile(): array
 {

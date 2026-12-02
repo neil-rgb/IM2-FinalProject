@@ -120,7 +120,6 @@ $connection = db();
 try {
     $connection->beginTransaction();
     $committeeId = find_or_create_committee($connection, $values['committee_name']);
-    if ($committeeId !== null) validate_folder_committee($connection, $locationId, $committeeId, $documentId);
 
     $userQuery = $connection->prepare('SELECT status FROM Users WHERE user_id = :user_id FOR UPDATE');
     $userQuery->execute(['user_id' => $userId]);
