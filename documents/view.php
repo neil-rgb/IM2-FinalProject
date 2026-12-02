@@ -193,8 +193,8 @@ $invalidRemarks = $statusDraft['invalid_remarks'] ?? false;
                     <?php endif; ?>
 
                     <div class="record-detail-columns">
-                        <section class="record-detail-panel" aria-label="Document information">
-                            <section class="record-detail-group" aria-labelledby="record-classification-title">
+                            <section class="record-detail-panel" aria-labelledby="record-classification-title">
+                            <div class="record-detail-group">
                                 <h2 id="record-classification-title">Classification</h2>
                                 <dl>
                                     <div>
@@ -202,16 +202,17 @@ $invalidRemarks = $statusDraft['invalid_remarks'] ?? false;
                                         <dd><?= e(document_type_label($document['category'])) ?></dd>
                                     </div>
                                     <div><dt>Responsible committee</dt><dd><?= e(committee_label($document['committee_name'] ?: 'Not assigned')) ?></dd></div>
+                                </dl>
+                            </div>
+                        </section>
+                            <section class="record-detail-panel" aria-labelledby="record-correspondence-title">
+                            <div class="record-detail-group">
+                                <h2 id="record-correspondence-title">Correspondence</h2>
+                                <dl>
                                     <div>
                                         <dt>Direction</dt>
                                         <dd><?= e($document['direction']) ?></dd>
                                     </div>
-                                </dl>
-                            </section>
-
-                            <section class="record-detail-group" aria-labelledby="record-correspondence-title">
-                                <h2 id="record-correspondence-title">Correspondence</h2>
-                                <dl>
                                     <div>
                                         <dt><?= $document['direction'] === 'Incoming' ? 'Received from' : 'Sent to' ?></dt>
                                         <dd><?= e($document['party_name']) ?></dd>
@@ -221,26 +222,24 @@ $invalidRemarks = $statusDraft['invalid_remarks'] ?? false;
                                         <dd><time datetime="<?= e($document['date_received']) ?>"><?= e($document['date_received']) ?></time></dd>
                                     </div>
                                 </dl>
-                            </section>
-
+                            </div>
                         </section>
-
-                        <section class="record-detail-panel" aria-label="Storage and entry">
-                            <section class="record-detail-group" aria-labelledby="record-archive-title">
+                            <section class="record-detail-panel" aria-labelledby="record-archive-title">
+                            <div class="record-detail-group">
                                 <h2 id="record-archive-title">Filing &amp; entry</h2>
                                 <dl>
                                     <div>
                                         <dt>Original paper location</dt>
-                                        <dd><?= e(storage_location_code($document['cabinet'], $document['drawer'], $document['folder'])) ?></dd>
+                                        <dd><?= e(cabinet_label($document['cabinet']) . ' | ' . $document['drawer'] . ' | ' . preg_replace_callback('/^Folder\s+0*(\d+)$/i', static fn (array $match): string => 'Folder ' . (int) $match[1], $document['folder'])) ?></dd>
                                     </div>
                                     <div>
                                         <dt>Recorded by</dt>
                                         <dd><?= e($document['recorded_by']) ?></dd>
                                     </div>
                                 </dl>
-                            </section>
-
+                            </div>
                         </section>
+
                     </div>
                     <details class="record-history" <?= $historyLoadError ? 'open' : '' ?>>
                         <summary><span>Processing history</span><span class="record-history-count"><?= $historyLoadError ? 'Unavailable' : count($processingHistory) . ' ' . (count($processingHistory) === 1 ? 'entry' : 'entries') ?></span></summary>
