@@ -358,8 +358,8 @@ function BoardDrawer({ drawer, folders, onOpen }) {
   </button></div>;
 }
 
-function BoardDrawerPanel({ cabinet, drawer, folders, params, onBack }) {
-  const [activeFolder, setActiveFolder] = useState(null);
+function BoardDrawerPanel({ cabinet, drawer, folders, params, onBack, initialFolder = null, onShowFolders }) {
+  const [activeFolder, setActiveFolder] = useState(initialFolder);
   const query = useQuery({
     queryKey: ['board-folder', activeFolder, params.toString()],
     queryFn: () => { const queryParams = new URLSearchParams(params); queryParams.set('folder_id', activeFolder); queryParams.delete('page'); return request(`api.php?${queryParams}`); },
@@ -367,7 +367,7 @@ function BoardDrawerPanel({ cabinet, drawer, folders, params, onBack }) {
   });
   return <section className="board-drawer-view" aria-label={`${cabinet} / ${drawer}`}>
       <div className="board-drawer-panel">
-      <div className="board-view-header"><button type="button" className="board-folder-back" onClick={activeFolder ? () => setActiveFolder(null) : onBack}>{activeFolder ? '‹ All folders' : '‹ All drawers'}</button>
+      <div className="board-view-header"><button type="button" className="board-folder-back" onClick={activeFolder ? () => { setActiveFolder(null); onShowFolders(); } : onBack}>{activeFolder ? '‹ All folders' : '‹ All drawers'}</button>
       <h2>{cabinet} / {drawer}{activeFolder && <> / {(folders.find((folder) => String(folder.location_id) === activeFolder)?.folder || '').replace(/^Folder\s+0*(\d+)$/i, (_, n) => `Folder ${Number(n)}`)}</>}</h2><span>{activeFolder && query.data ? quantity(query.data.pagination.total, 'document') : quantity(folders.length, 'folder')}</span></div>
       {!activeFolder ? <div className="board-folder-grid">{folders.map((folder) => <div className="board-folder-item" key={folder.location_id}><button type="button" className="document-folder board-folder-cover" aria-label={`Open ${folder.folder}, ${quantity(folder.document_count, 'document')}`} onClick={() => setActiveFolder(String(folder.location_id))}><strong>{folder.folder.replace(/^Folder\s+0*(\d+)$/i, (_, n) => `Folder ${Number(n)}`)}</strong><span>{quantity(folder.document_count, 'document')}</span></button></div>)}</div> : <>
         {query.isPending ? <p role="status">Loading documents…</p> : query.error ? <div role="alert"><p>Could not load documents.</p><button type="button" className="button button--secondary" onClick={() => query.refetch()}>Try again</button></div> : query.data.documents.length ? <RecordTable documents={query.data.documents} showCategory={false} /> : <p>No documents match the current filters in this folder.</p>}
@@ -379,11 +379,22 @@ function BoardDrawerPanel({ cabinet, drawer, folders, params, onBack }) {
 function Records({ data, list, notify }) {
   const [params, setParams] = useSearchParams();
   const [adding, setAdding] = useState(false);
-  const [boardSelection, setBoardSelection] = useState(null);
+  const linkedFolder = !list ? data.locations.find((folder) => String(folder.location_id) === params.get('open_folder')) : null;
+  const linkedDrawer = linkedFolder || (!list ? data.locations.find((folder) => String(folder.location_id) === params.get('open_drawer')) : null);
+  const [boardSelection, setBoardSelection] = useState(() => linkedDrawer ? { cabinet: linkedDrawer.cabinet, drawer: linkedDrawer.drawer } : null);
+  const closeLinkedFolder = (showFolders = false) => {
+    if (params.has('open_folder') || params.has('open_drawer')) {
+      const next = new URLSearchParams(params);
+      next.delete('open_folder');
+      next.delete('open_drawer');
+      if (showFolders && linkedDrawer) next.set('open_drawer', String(linkedDrawer.location_id));
+      setParams(next, { replace: true });
+    }
+  };
   const suffix = params.toString() ? `?${params}` : "";
   const boardParams = new URLSearchParams(params);
   boardParams.delete("category");
-  ["cabinet", "drawer", "folder_id", "page"].forEach((key) => boardParams.delete(key));
+  ["cabinet", "drawer", "folder_id", "open_folder", "open_drawer", "page"].forEach((key) => boardParams.delete(key));
   const boardSuffix = boardParams.toString() ? `?${boardParams}` : "";
   const categories = [...data.types].sort((a, b) => a.label.localeCompare(b.label));
   const docs = data.documents.filter(
@@ -492,7 +503,7 @@ function Records({ data, list, notify }) {
         )}
         {(list ? (docs.length > 0 &&
           <RecordTable documents={docs} showCategory={false} />
-        ) : boardSelection ? <BoardDrawerPanel key={`${boardSelection.cabinet}-${boardSelection.drawer}`} cabinet={cabinetLabel(boardSelection.cabinet)} drawer={boardSelection.drawer} folders={data.locations.filter((item) => item.cabinet === boardSelection.cabinet && item.drawer === boardSelection.drawer)} params={params} onBack={() => setBoardSelection(null)} /> : (
+        ) : boardSelection ? <BoardDrawerPanel key={`${boardSelection.cabinet}-${boardSelection.drawer}`} cabinet={cabinetLabel(boardSelection.cabinet)} drawer={boardSelection.drawer} folders={data.locations.filter((item) => item.cabinet === boardSelection.cabinet && item.drawer === boardSelection.drawer)} params={params} initialFolder={linkedFolder ? String(linkedFolder.location_id) : null} onShowFolders={() => closeLinkedFolder(true)} onBack={() => { setBoardSelection(null); closeLinkedFolder(); }} /> : (
           <section className="cabinet-board" aria-label="Document cabinets" tabIndex={0}>
             {data.types.map((type) => (
               <article className="cabinet" key={type.type_id}>

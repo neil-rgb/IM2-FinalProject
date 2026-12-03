@@ -1857,22 +1857,6 @@ body.modal-open {
     gap: 0.75rem;
 }
 
-.record-detail-back {
-    min-height: var(--button-height);
-    padding-inline: var(--button-padding-inline);
-    color: var(--ink);
-    border-color: var(--rule);
-    background: transparent;
-    text-decoration: none;
-}
-
-.record-detail-back:hover,
-.record-detail-back:focus-visible {
-    color: var(--ink);
-    border-color: var(--ink);
-    background: var(--metal);
-}
-
 .record-detail-edit {
     min-height: var(--button-height);
     padding: 0.5rem var(--button-padding-inline);

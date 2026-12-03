@@ -22,6 +22,7 @@ if (is_int($documentId) && $documentId > 0) {
                     d.sender_recipient AS party_name,
                     d.date_received,
                     d.status,
+                    l.location_id,
                     l.cabinet,
                     l.drawer,
                     l.folder,
@@ -74,6 +75,10 @@ $browseSuffix = $browseQuery === [] ? '' : '?' . http_build_query($browseQuery);
 $recordQuery = $document ? http_build_query(['id' => $document['id']] + $browseQuery) : '';
 $recordUrl = 'view.php?' . $recordQuery;
 $breadcrumbItems = document_breadcrumb_parents($browseQuery);
+if ($document && ($browseQuery['from'] ?? '') !== 'folder') {
+    $folderLabel = cabinet_label((string) $document['cabinet']) . ' | ' . $document['drawer'] . ' | ' . preg_replace_callback('/^Folder\s+0*(\d+)$/i', static fn (array $match): string => 'Folder ' . (int) $match[1], (string) $document['folder']);
+    $breadcrumbItems[] = [$folderLabel, '../dashboard.php?' . http_build_query(['open_folder' => $document['location_id']])];
+}
 $breadcrumbItems[] = [$document['tracking'] ?? 'Record unavailable'];
 $statusDraft = null;
 $staleStatusDraft = false;
@@ -138,13 +143,13 @@ $invalidRemarks = $statusDraft['invalid_remarks'] ?? false;
                             <?php if ($nextStatus !== null): ?>
                                 <a class="button button--secondary" href="<?= e($recordUrl . '&change-status=1') ?>" aria-haspopup="dialog" aria-controls="record-status-dialog" data-record-dialog-trigger>Change status</a>
                             <?php endif; ?>
-                            <a class="button button--primary record-detail-edit" href="edit.php?<?= e($recordQuery) ?>">
-                                <svg class="record-nav-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-                                    <path d="M21.731 2.269a2.625 2.625 0 0 0-3.712 0l-1.157 1.157 3.712 3.712 1.157-1.157a2.625 2.625 0 0 0 0-3.712ZM19.513 8.199l-3.712-3.712-8.4 8.4a5.25 5.25 0 0 0-1.32 2.214l-.8 2.685a.75.75 0 0 0 .933.933l2.685-.8a5.25 5.25 0 0 0 2.214-1.32l8.4-8.4Z" />
-                                    <path d="M5.25 5.25a3 3 0 0 0-3 3v10.5a3 3 0 0 0 3 3h10.5a3 3 0 0 0 3-3V13.5a.75.75 0 0 0-1.5 0v5.25a1.5 1.5 0 0 1-1.5 1.5H5.25a1.5 1.5 0 0 1-1.5-1.5V8.25a1.5 1.5 0 0 1 1.5-1.5h5.25a.75.75 0 0 0 0-1.5H5.25Z" />
-                                </svg>
-                                <span>Edit details</span>
-                            </a>
+                                <a class="button button--primary record-detail-edit" href="edit.php?<?= e($recordQuery) ?>">
+                                    <svg class="record-nav-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                                        <path d="M21.731 2.269a2.625 2.625 0 0 0-3.712 0l-1.157 1.157 3.712 3.712 1.157-1.157a2.625 2.625 0 0 0 0-3.712ZM19.513 8.199l-3.712-3.712-8.4 8.4a5.25 5.25 0 0 0-1.32 2.214l-.8 2.685a.75.75 0 0 0 .933.933l2.685-.8a5.25 5.25 0 0 0 2.214-1.32l8.4-8.4Z" />
+                                        <path d="M5.25 5.25a3 3 0 0 0-3 3v10.5a3 3 0 0 0 3 3h10.5a3 3 0 0 0 3-3V13.5a.75.75 0 0 0-1.5 0v5.25a1.5 1.5 0 0 1-1.5 1.5H5.25a1.5 1.5 0 0 1-1.5-1.5V8.25a1.5 1.5 0 0 1 1.5-1.5h5.25a.75.75 0 0 0 0-1.5H5.25Z" />
+                                    </svg>
+                                    <span>Edit details</span>
+                                </a>
                         </div>
                     </header>
 
